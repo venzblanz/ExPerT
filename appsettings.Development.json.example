@@ -1,0 +1,13 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "Supabase": {
+    "Url": "https://YOUR_PROJECT_REF.supabase.co",
+    "ApiKey": "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY",
+    "AutoSyncIntervalSeconds": 30
+  }
+}

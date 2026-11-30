@@ -1,0 +1,311 @@
+@inject AuthService AuthService
+@inject CategoryService CategoryService
+
+<aside class="mocha-sidebar fixed inset-y-0 left-0 z-20 hidden flex-col justify-between p-3 md:flex md:w-20 lg:w-60 lg:p-4" aria-label="Primary sidebar">
+    <div class="space-y-6">
+        <a href="" class="group flex items-center justify-center gap-3 px-1 py-1 lg:justify-start" aria-label="ExPerT home">
+            <span class="mocha-sticker-icon h-10 w-10 bg-cream-25 transition-transform duration-150 group-hover:-rotate-6">
+                <BrandSprite CssClass="h-7 w-7" />
+            </span>
+            <div class="hidden lg:block">
+                <span class="block font-display text-2xl font-semibold leading-none text-espresso-950">ExPerT</span>
+                <span class="mt-0.5 block text-[11px] font-semibold text-cocoa-500">Expense Tracker</span>
+            </div>
+        </a>
+
+        <nav class="space-y-1.5" aria-label="Main">
+            <NavLink href="" Match="NavLinkMatch.All"
+                     class="nav-rail-link justify-center lg:justify-start"
+                     title="Dashboard">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z" fill="currentColor" fill-opacity="0.16" />
+                    <path d="M9.5 21.5v-6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v6" />
+                </svg>
+                <span class="hidden lg:inline">Dashboard</span>
+            </NavLink>
+
+            <NavLink href="expenses"
+                     class="nav-rail-link justify-center lg:justify-start"
+                     title="Expenses">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="3" width="16" height="18" rx="3" fill="currentColor" fill-opacity="0.15" />
+                    <path d="M8 8.5h8M8 12.5h8M8 16.5h4.5" />
+                </svg>
+                <span class="hidden lg:inline">Expenses</span>
+            </NavLink>
+
+            <NavLink href="categories"
+                     class="nav-rail-link justify-center lg:justify-start"
+                     title="Categories & Budgets">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="8" height="8" rx="2.2" fill="currentColor" fill-opacity="0.2" />
+                    <rect x="13" y="3" width="8" height="8" rx="2.2" />
+                    <rect x="3" y="13" width="8" height="8" rx="2.2" />
+                    <rect x="13" y="13" width="8" height="8" rx="2.2" fill="currentColor" fill-opacity="0.2" />
+                </svg>
+                <span class="hidden lg:inline">Categories</span>
+            </NavLink>
+
+            <NavLink href="account"
+                     class="nav-rail-link justify-center lg:justify-start"
+                     title="Account">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" fill="currentColor" fill-opacity="0.18" />
+                    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+                </svg>
+                <span class="hidden lg:inline">Account</span>
+            </NavLink>
+        </nav>
+
+        @if (_isAuthenticated)
+        {
+            <div class="hidden border-t border-latte-200 pt-4 lg:block">
+                <a href="/api/expenses/export" class="mocha-btn-secondary w-full text-xs">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    Export CSV
+                </a>
+            </div>
+        }
+    </div>
+
+    @if (_isAuthenticated)
+    {
+        <div class="hidden border-t border-latte-200 pt-3 lg:block">
+            <a href="account"
+               class="group flex items-center gap-2.5 rounded-2xl border border-transparent bg-latte-100/85 p-2.5 transition hover:border-latte-300 hover:bg-latte-100"
+               title="Account and preferences">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-espresso-950 bg-gradient-to-br from-espresso-900 to-mocha-600 text-xs font-bold text-cream-25 transition-transform group-hover:scale-105">
+                    @UserSessionHelper.GetInitials(_displayName)
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-xs font-bold text-espresso-950">@_displayName</p>
+                    <p class="truncate text-[11px] text-cocoa-500">@_currencyCode · Preferences</p>
+                </div>
+                <svg class="h-4 w-4 shrink-0 text-cocoa-400 transition-transform group-hover:translate-x-0.5 group-hover:text-espresso-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                </svg>
+            </a>
+        </div>
+    }
+</aside>
+
+<header class="mocha-topbar sticky top-0 z-20 md:pl-20 lg:pl-60">
+    <div class="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
+        <div class="flex items-center gap-3">
+            <a href="" class="flex items-center gap-2.5 md:hidden" aria-label="ExPerT home">
+                <span class="mocha-sticker-icon h-9 w-9 bg-cream-25">
+                    <BrandSprite CssClass="h-6 w-6" />
+                </span>
+                <span class="font-display text-xl font-semibold text-espresso-950">ExPerT</span>
+            </a>
+
+            <div class="hidden items-center gap-2 rounded-full border border-latte-300 bg-cream-25/85 px-3.5 py-1.5 text-xs font-semibold text-cocoa-600 lg:inline-flex">
+                <span class="mocha-pulse-dot h-2 w-2 rounded-full bg-sage-600"></span>
+                <span>@DateTime.Today.ToString("ddd, MMM d")</span>
+                <span class="text-cocoa-400">·</span>
+                <span>@_currencyCode</span>
+            </div>
+        </div>
+
+        @if (_isAuthenticated)
+        {
+            <form action="/expenses" method="get" class="hidden flex-1 max-w-md md:flex" role="search" aria-label="Search expenses">
+                <div class="relative flex w-full items-center">
+                    <svg class="pointer-events-none absolute left-3.5 h-4 w-4 text-cocoa-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <input type="search"
+                           name="search"
+                           placeholder="Search expenses, notes, categories..."
+                           aria-label="Search expenses"
+                           class="mocha-input !min-h-10 !rounded-full !pl-10 !pr-16 !text-xs" />
+                    <button type="submit"
+                            class="absolute right-1.5 rounded-full bg-latte-100 px-3 py-1 text-[11px] font-bold text-espresso-950 transition hover:bg-espresso-950 hover:text-cream-25">
+                        Find
+                    </button>
+                </div>
+            </form>
+        }
+
+        <div class="flex shrink-0 items-center gap-2.5">
+            @if (_isAuthenticated)
+            {
+                <details class="relative">
+                    <summary class="relative flex h-11 w-11 list-none items-center justify-center rounded-full border-[1.75px] border-espresso-800 bg-cream-25 text-espresso-950 shadow-[0_2px_0_#DFD1C2] transition hover:bg-latte-100"
+                             aria-label="Budget alerts (@_alerts.Count active)">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" fill="currentColor" fill-opacity="0.16" />
+                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                        </svg>
+                        @if (_alerts.Count > 0)
+                        {
+                            <span class="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full border-[1.5px] border-cream-25 px-1 text-[10px] font-extrabold text-white @(_alerts.Any(a => a.IsOverBudget) ? "bg-cherry-600" : "bg-amber-600")"
+                                  aria-hidden="true">
+                                @(_alerts.Count > 9 ? "9+" : _alerts.Count.ToString())
+                            </span>
+                        }
+                    </summary>
+
+                    <div class="mocha-popover absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] p-4">
+                        <div class="flex items-baseline justify-between gap-3 border-b border-latte-200 pb-3">
+                            <span class="font-bold text-espresso-950">Budget alerts</span>
+                            <span class="text-xs font-semibold text-cocoa-500">@_alerts.Count active</span>
+                        </div>
+                        @if (_alerts.Count == 0)
+                        {
+                            <p class="py-4 text-xs font-medium text-cocoa-500">All your budgets are on track.</p>
+                        }
+                        else
+                        {
+                            <ul class="mt-1 max-h-64 overflow-y-auto">
+                                @foreach (var alert in _alerts)
+                                {
+                                    <li class="flex items-center justify-between gap-3 border-b border-latte-200 py-2.5 last:border-b-0">
+                                        <div class="min-w-0">
+                                            <p class="truncate text-xs font-bold text-espresso-950">@alert.CategoryName</p>
+                                            <p class="text-[11px] text-cocoa-500">@CurrencyHelper.Format(alert.Spent, _currencyCode) of @CurrencyHelper.Format(alert.Limit!.Value, _currencyCode) @alert.Period.ToString().ToLowerInvariant()</p>
+                                        </div>
+                                        <span class="chip @(alert.IsOverBudget ? "chip-over" : "chip-near")">
+                                            @(alert.IsOverBudget ? $"{CurrencyHelper.Format(alert.OverAmount, _currencyCode)} over" : $"{alert.PercentageUsed:0}% used")
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div class="mt-2 flex justify-end border-t border-latte-200 pt-3">
+                            <a href="categories" class="text-link text-xs">Manage budgets</a>
+                        </div>
+                    </div>
+                </details>
+
+                <details class="relative">
+                    <summary class="flex min-h-[44px] list-none items-center gap-2 rounded-full border-[1.75px] border-espresso-800 bg-cream-25 py-1 pl-1.5 pr-2.5 shadow-[0_2px_0_#DFD1C2] transition hover:bg-latte-100 sm:pr-3"
+                             aria-label="Account menu">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full border border-espresso-950 bg-gradient-to-br from-espresso-900 to-mocha-600 text-xs font-bold text-cream-25">
+                            @UserSessionHelper.GetInitials(_displayName)
+                        </span>
+                        <span class="hidden max-w-[120px] truncate text-xs font-bold text-espresso-950 sm:inline">@_displayName</span>
+                        <svg class="hidden h-4 w-4 text-cocoa-500 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </summary>
+
+                    <div class="mocha-popover absolute right-0 z-30 mt-2 w-60 p-3">
+                        <div class="border-b border-latte-200 px-2 pb-2.5 pt-1">
+                            <p class="truncate text-sm font-bold text-espresso-950">@_displayName</p>
+                            <p class="truncate text-xs text-cocoa-500">@_email</p>
+                        </div>
+                        <div class="space-y-1 py-2">
+                            <a href="account" class="block rounded-xl px-2.5 py-2 text-xs font-bold text-espresso-950 transition hover:bg-latte-100">Account and preferences</a>
+                            <a href="categories" class="block rounded-xl px-2.5 py-2 text-xs font-bold text-espresso-950 transition hover:bg-latte-100">Categories and budgets</a>
+                        </div>
+                        <form method="post" action="/auth/logout" data-enhance="false" class="border-t border-latte-200 pt-1.5">
+                            <AntiforgeryToken />
+                            <button type="submit" class="w-full rounded-xl px-2.5 py-2 text-left text-xs font-bold text-cherry-700 transition hover:bg-cherry-100">Sign out</button>
+                        </form>
+                    </div>
+                </details>
+            }
+            else
+            {
+                <a href="login" class="mocha-btn-primary mocha-btn-sm">Sign in</a>
+            }
+        </div>
+    </div>
+</header>
+
+<nav class="mocha-bottom-nav fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 gap-1 px-2 py-1.5 md:hidden" aria-label="Main, mobile">
+    <NavLink href="" Match="NavLinkMatch.All"
+             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
+             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
+        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z" />
+        </svg>
+        <span>Home</span>
+    </NavLink>
+    <NavLink href="expenses"
+             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
+             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
+        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="3" />
+            <path d="M8 8.5h8M8 12.5h8" />
+        </svg>
+        <span>Expenses</span>
+    </NavLink>
+    <NavLink href="categories"
+             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
+             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
+        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="8" height="8" rx="2" />
+            <rect x="13" y="3" width="8" height="8" rx="2" />
+            <rect x="3" y="13" width="8" height="8" rx="2" />
+            <rect x="13" y="13" width="8" height="8" rx="2" />
+        </svg>
+        <span>Budgets</span>
+    </NavLink>
+    <NavLink href="account"
+             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
+             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
+        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+        </svg>
+        <span>Account</span>
+    </NavLink>
+</nav>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private bool _isAuthenticated;
+    private string _displayName = string.Empty;
+    private string _email = string.Empty;
+    private string _currencyCode = "USD";
+    private List<CategoryBudgetStatus> _alerts = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+
+        var authState = await AuthStateTask;
+        var principal = authState.User;
+        _isAuthenticated = principal.Identity?.IsAuthenticated == true;
+        if (!_isAuthenticated)
+        {
+            return;
+        }
+
+        _displayName = UserSessionHelper.GetFullName(principal);
+        _email = UserSessionHelper.GetEmail(principal);
+        _currencyCode = UserSessionHelper.GetCurrencyCode(principal);
+
+        var userId = UserSessionHelper.GetUserId(principal);
+        if (userId.HasValue)
+        {
+            var dbUser = await AuthService.GetUserByIdAsync(userId.Value);
+            if (dbUser is not null)
+            {
+                _displayName = dbUser.FullName;
+                _email = dbUser.Email;
+                _currencyCode = dbUser.CurrencyCode;
+            }
+
+            var cats = await CategoryService.GetCategoriesWithStatusAsync(userId.Value);
+            _alerts = cats
+                .Select(c => c.ActiveBudgetStatus)
+                .Where(s => s.IsOverBudget || s.IsNearLimit)
+                .OrderByDescending(s => s.IsOverBudget)
+                .ThenByDescending(s => s.PercentageUsed)
+                .ToList();
+        }
+    }
+}

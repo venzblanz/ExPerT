@@ -1,0 +1,316 @@
+@inject ExpenseService ExpenseService
+
+@if (IsOpen)
+{
+    <div class="mocha-modal-backdrop" @onclick="HandleBackdropClick">
+        <div class="mocha-modal-panel p-6"
+             role="dialog" aria-modal="true" aria-labelledby="expense-modal-title"
+             @onclick:stopPropagation="true"
+             @onkeydown="HandleKeyDown">
+            <div class="flex items-start justify-between gap-4 border-b border-latte-200 pb-4">
+                <div>
+                    <h2 id="expense-modal-title" class="panel-title">
+                        @(Model.Id.HasValue ? "Edit expense" : "Add expense")
+                    </h2>
+                    <p class="mt-1 text-sm text-cocoa-500">
+                        Budgets update as soon as you save.
+                    </p>
+                </div>
+                <button type="button" @onclick="Close"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cocoa-600 transition-colors hover:bg-latte-100 hover:text-espresso-950"
+                        aria-label="Close">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+
+            @if (Categories.Count == 0)
+            {
+                <div class="notice notice-caution mt-5 flex-col items-start">
+                    <p class="font-bold">You don't have any categories yet.</p>
+                    <p class="font-medium">Create a category first, then you can log expenses against it.</p>
+                    <a href="categories" class="mocha-btn-primary mocha-btn-sm mt-1">Create a category</a>
+                </div>
+            }
+            else
+            {
+                <EditForm Model="Model" OnValidSubmit="SubmitAsync" class="mt-5 space-y-4">
+                    <DataAnnotationsValidator />
+
+                    @if (!string.IsNullOrEmpty(_errorMessage))
+                    {
+                        <div class="notice notice-warn" role="alert">
+                            @_errorMessage
+                        </div>
+                    }
+
+                    <div>
+                        <label for="expense-title" class="field-label">Description</label>
+                        <InputText id="expense-title" @bind-Value="Model.Title" class="mocha-input" placeholder="Groceries, electric bill" />
+                        <ValidationMessage For="() => Model.Title" />
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="expense-amount" class="field-label">
+                                Amount (@CurrencyHelper.GetSymbol(CurrencyCode))
+                            </label>
+                            <InputNumber id="expense-amount" @bind-Value="Model.Amount"
+                                         @bind-Value:after="RefreshPreviewAsync"
+                                         step="0.01"
+                                         class="mocha-input tabular-nums"
+                                         placeholder="0.00" />
+                            <ValidationMessage For="() => Model.Amount" />
+                            <div class="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick add amount">
+                                @foreach (var chipAmt in GetQuickAmounts())
+                                {
+                                    <button type="button"
+                                            @onclick="() => AddQuickAmountAsync(chipAmt)"
+                                            class="rounded-full border border-latte-300 bg-latte-100/80 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-espresso-950 transition hover:border-espresso-900 hover:bg-espresso-950 hover:text-cream-25">
+                                        +@CurrencyHelper.GetSymbol(CurrencyCode)@chipAmt.ToString("0")
+                                    </button>
+                                }
+                                @if (Model.Amount > 0)
+                                {
+                                    <button type="button"
+                                            @onclick="ClearAmountAsync"
+                                            class="rounded-full border border-transparent px-2 py-0.5 text-[11px] font-bold text-cocoa-500 transition hover:text-cherry-700">
+                                        Clear
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="expense-date" class="field-label">Date</label>
+                            <InputDate id="expense-date" @bind-Value="Model.Date"
+                                       @bind-Value:after="RefreshPreviewAsync"
+                                       class="mocha-input" />
+                            <ValidationMessage For="() => Model.Date" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="expense-category" class="field-label">Category</label>
+                        <InputSelect id="expense-category" @bind-Value="Model.CategoryId"
+                                     @bind-Value:after="RefreshPreviewAsync"
+                                     class="mocha-input">
+                            @foreach (var cat in Categories)
+                            {
+                                <option value="@cat.Id">
+                                    @cat.Name @(cat.BudgetPeriod != BudgetPeriod.None && cat.BudgetLimit is > 0 ? $"({cat.BudgetPeriod} limit: {CurrencyHelper.Format(cat.BudgetLimit.Value, CurrencyCode)})" : "")
+                                </option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => Model.CategoryId" />
+                    </div>
+
+                    @if (_previewStatus is not null)
+                    {
+                        var noticeClass = _previewStatus.Level switch
+                        {
+                            BudgetStatusLevel.OverBudget => "notice-warn",
+                            BudgetStatusLevel.NearLimit => "notice-caution",
+                            _ => "notice-ok"
+                        };
+
+                        <div class="notice @noticeClass flex-col items-stretch gap-1 font-medium" role="status">
+                            <div class="flex items-center justify-between gap-2 font-bold">
+                                <span>@BudgetCalculator.FormatPeriodWindow(_previewStatus)</span>
+                                <span class="tabular-nums">
+                                    @CurrencyHelper.Format(_previewStatus.Spent, CurrencyCode) of @CurrencyHelper.Format(_previewStatus.Limit!.Value, CurrencyCode)
+                                </span>
+                            </div>
+                            <p>
+                                @if (_previewStatus.IsOverBudget)
+                                {
+                                    <span>This puts <strong>@_previewStatus.CategoryName</strong> <strong>@CurrencyHelper.Format(_previewStatus.OverAmount, CurrencyCode)</strong> over budget.</span>
+                                }
+                                else if (_previewStatus.IsNearLimit)
+                                {
+                                    <span>You'll be at <strong>@_previewStatus.PercentageUsed.ToString("0")%</strong> of your @_previewStatus.CategoryName budget, with @CurrencyHelper.Format(_previewStatus.Remaining, CurrencyCode) left.</span>
+                                }
+                                else
+                                {
+                                    <span>On track. @CurrencyHelper.Format(_previewStatus.Remaining, CurrencyCode) left after this expense.</span>
+                                }
+                            </p>
+                        </div>
+                    }
+
+                    <div>
+                        <label for="expense-notes" class="field-label">Notes (optional)</label>
+                        <InputTextArea id="expense-notes" @bind-Value="Model.Notes" rows="2" class="mocha-input" placeholder="Store, receipt details" />
+                        <ValidationMessage For="() => Model.Notes" />
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-latte-200 pt-4">
+                        <div>
+                            @if (Model.Id.HasValue && OnDeleted.HasDelegate)
+                            {
+                                if (_confirmingDelete)
+                                {
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" @onclick="ConfirmDeleteAsync" disabled="@_isSubmitting" class="mocha-btn-danger mocha-btn-sm">
+                                            @(_isSubmitting ? "Deleting..." : "Confirm delete")
+                                        </button>
+                                        <button type="button" @onclick="() => _confirmingDelete = false" disabled="@_isSubmitting" class="text-link text-xs">
+                                            Keep
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <button type="button" @onclick="() => _confirmingDelete = true" disabled="@_isSubmitting" class="mocha-btn-secondary mocha-btn-sm text-cherry-700">
+                                        Delete
+                                    </button>
+                                }
+                            }
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button type="button" @onclick="Close" class="mocha-btn-secondary">Cancel</button>
+                            <button type="submit" disabled="@_isSubmitting" class="mocha-btn-primary">
+                                @(_isSubmitting ? "Saving..." : (Model.Id.HasValue ? "Save changes" : "Add expense"))
+                            </button>
+                        </div>
+                    </div>
+                </EditForm>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public int UserId { get; set; }
+    [Parameter] public string CurrencyCode { get; set; } = "USD";
+    [Parameter] public IReadOnlyList<CategoryListItem> Categories { get; set; } = [];
+    [Parameter] public ExpenseInput Model { get; set; } = new();
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback<SaveExpenseResult> OnSaved { get; set; }
+    [Parameter] public EventCallback OnDeleted { get; set; }
+
+    private CategoryBudgetStatus? _previewStatus;
+    private string? _errorMessage;
+    private bool _isSubmitting;
+    private bool _confirmingDelete;
+    private bool _wasOpen;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _errorMessage = null;
+            _confirmingDelete = false;
+            if (Model.CategoryId <= 0 && Categories.Count > 0)
+            {
+                Model.CategoryId = Categories[0].Id;
+            }
+            await RefreshPreviewAsync();
+        }
+        _wasOpen = IsOpen;
+    }
+
+    private async Task RefreshPreviewAsync()
+    {
+        if (!IsOpen || UserId <= 0 || Model.CategoryId <= 0)
+        {
+            _previewStatus = null;
+            return;
+        }
+
+        _previewStatus = await ExpenseService.PreviewBudgetImpactAsync(
+            UserId,
+            Model.CategoryId,
+            Model.Amount,
+            Model.Date,
+            Model.Id);
+    }
+
+    private async Task SubmitAsync()
+    {
+        _isSubmitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            var result = await ExpenseService.SaveExpenseAsync(UserId, Model);
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not save expense.";
+                return;
+            }
+
+            await OnSaved.InvokeAsync(result);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (!Model.Id.HasValue)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        _errorMessage = null;
+        try
+        {
+            var res = await ExpenseService.DeleteExpenseAsync(UserId, Model.Id.Value);
+            if (!res.Success)
+            {
+                _errorMessage = res.ErrorMessage ?? "Could not delete expense.";
+                return;
+            }
+
+            await OnDeleted.InvokeAsync();
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task AddQuickAmountAsync(decimal delta)
+    {
+        Model.Amount = Math.Round(Math.Max(0, Model.Amount) + delta, 2);
+        await RefreshPreviewAsync();
+    }
+
+    private async Task ClearAmountAsync()
+    {
+        Model.Amount = 0m;
+        await RefreshPreviewAsync();
+    }
+
+    private decimal[] GetQuickAmounts() => CurrencyCode.ToUpperInvariant() switch
+    {
+        "JPY" => [500m, 1000m, 2500m, 5000m],
+        "PHP" => [50m, 100m, 250m, 500m],
+        _ => [5m, 10m, 25m, 50m]
+    };
+
+    private async Task Close() => await OnCancel.InvokeAsync();
+
+    private async Task HandleBackdropClick()
+    {
+        if (!_isSubmitting)
+        {
+            await Close();
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_isSubmitting)
+        {
+            await Close();
+        }
+    }
+}

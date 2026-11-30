@@ -1,0 +1,1022 @@
+@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@inject ExpenseService ExpenseService
+@inject CategoryService CategoryService
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Dashboard | ExPerT</PageTitle>
+
+@if (_isLoading)
+{
+    <div class="animate-pulse space-y-6" role="status" aria-label="Loading your dashboard">
+        <div class="h-12 w-80 max-w-full rounded-2xl bg-latte-200"></div>
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div class="h-96 rounded-3xl bg-latte-200 lg:col-span-7"></div>
+            <div class="h-96 rounded-3xl bg-latte-200 lg:col-span-5"></div>
+        </div>
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div class="h-80 rounded-3xl bg-latte-200/70 lg:col-span-6"></div>
+            <div class="h-80 rounded-3xl bg-latte-200/70 lg:col-span-6"></div>
+        </div>
+    </div>
+}
+else if (_summary is not null)
+{
+    var firstName = GetFirstName(_fullName);
+    var overBudget = _summary.ActiveAlerts.Where(a => a.IsOverBudget).ToList();
+
+    <div class="space-y-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pt-1">
+            <div>
+                <p class="text-xs sm:text-sm font-semibold text-cocoa-500">
+                    Take control of your expenses with real-time insights
+                </p>
+                <h1 class="page-title mt-0.5">Welcome Back, @firstName!</h1>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <a href="/api/expenses/export" class="mocha-btn-secondary">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    Export CSV
+                </a>
+
+                <button type="button" @onclick="() => OpenAddModal(null)" class="mocha-btn-primary">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    Add Expense
+                </button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_toastMessage))
+        {
+            <div class="notice @(_toastIsWarning ? "notice-warn" : "notice-ok")" role="status">
+                <span>@_toastMessage</span>
+                <button type="button" @onclick="() => _toastMessage = null" class="text-link text-sm">Dismiss</button>
+            </div>
+        }
+
+        @if (overBudget.Count > 0)
+        {
+            <div class="notice notice-warn flex-col items-start sm:flex-row sm:items-center" role="alert">
+                <div class="flex min-w-0 items-start gap-3">
+                    <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                    <p>
+                        <strong class="font-bold">Over budget:</strong>
+                        @string.Join("; ", overBudget.Select(a => $"{a.CategoryName} ({a.Period.ToString().ToLowerInvariant()}) is {CurrencyHelper.Format(a.OverAmount, _currencyCode)} over its {CurrencyHelper.Format(a.Limit!.Value, _currencyCode)} limit"))
+                    </p>
+                </div>
+                <a href="categories" class="mocha-btn-danger mocha-btn-sm shrink-0">Review budgets</a>
+            </div>
+        }
+
+        @if (_summary.TotalAllTimeExpenses == 0)
+        {
+            <div class="panel flex flex-col items-start justify-between gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+                <div>
+                    <h2 class="panel-title">Your tracker is ready</h2>
+                    <p class="mt-2 max-w-xl text-cocoa-600">
+                        Add your first expense to fill in the charts and budgets, or load sample data to look around first.
+                    </p>
+                </div>
+                <div class="flex shrink-0 flex-wrap items-center gap-3">
+                    <button type="button" @onclick="() => OpenAddModal(null)" class="mocha-btn-primary">Add your first expense</button>
+                    <button type="button" @onclick="OpenOnboardingModal" class="mocha-btn-secondary">Customize categories &amp; budgets</button>
+                    <button type="button" @onclick="LoadSampleDataAsync" disabled="@_isSeedingSample" class="mocha-btn-secondary">
+                        @(_isSeedingSample ? "Loading..." : "Load sample data")
+                    </button>
+                </div>
+            </div>
+        }
+
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <section class="mocha-hero-gradient relative flex flex-col justify-between overflow-hidden rounded-[26px] p-6 text-cream-25 sm:p-7 lg:col-span-7" aria-labelledby="spend-heading">
+                @{
+                    var points = _summary.DailySpend;
+                    var maxAmt = points.Count > 0 ? points.Max(p => p.Amount) : 0m;
+                    var yTop = maxAmt > 0 ? maxAmt : 100m;
+                    var selectedIdx = ResolveSelectedBarIndex(points);
+                    var selectedPt = selectedIdx >= 0 && selectedIdx < points.Count ? points[selectedIdx] : null;
+                    var hasPrev = _summary.PreviousPeriodTotalSpent > 0;
+                    var deltaPct = hasPrev
+                        ? Math.Round((_summary.PeriodTotalSpent - _summary.PreviousPeriodTotalSpent) / _summary.PreviousPeriodTotalSpent * 100m, 1)
+                        : 0m;
+                    var sharePct = selectedPt is not null && _summary.PeriodTotalSpent > 0
+                        ? Math.Round(selectedPt.Amount / _summary.PeriodTotalSpent * 100m, 1)
+                        : 0m;
+                    var labelStep = points.Count > 12 ? (int)Math.Ceiling(points.Count / 8.0) : 1;
+                }
+
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p id="spend-heading" class="text-[15px] font-bold text-white/90">Overview</p>
+                        <div class="mt-3">
+                            <SplitAmount Amount="_summary.PeriodTotalSpent"
+                                         CurrencyCode="@_currencyCode"
+                                         CssClass="font-display text-4xl font-bold leading-none text-white sm:text-[46px]"
+                                         DecimalCssClass="font-bold text-white/55" />
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            @if (hasPrev)
+                            {
+                                <span class="mocha-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold text-white/95">
+                                    <span>@(deltaPct >= 0 ? "↗" : "↘")</span>
+                                    <span>@(deltaPct >= 0 ? $"+{deltaPct:0.#}%" : $"{deltaPct:0.#}%") vs prior period</span>
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="mocha-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold text-white/95">
+                                    <span>@_summary.PeriodExpenseCount @(_summary.PeriodExpenseCount == 1 ? "expense" : "expenses")</span>
+                                    <span class="opacity-65">·</span>
+                                    <span>@_summary.PeriodLabel</span>
+                                </span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <div class="mocha-glass-pill inline-flex items-center rounded-full p-1 text-xs" role="group" aria-label="Period">
+                            <button type="button" aria-pressed="@(_mode == DashboardPeriodMode.ThisMonth ? "true" : "false")"
+                                    @onclick="() => ChangeModeAsync(DashboardPeriodMode.ThisMonth)"
+                                    class="rounded-full px-2.5 py-1 text-[11px] font-bold transition @(_mode == DashboardPeriodMode.ThisMonth ? "bg-white text-espresso-950" : "text-white/85 hover:text-white")">
+                                Month
+                            </button>
+                            <button type="button" aria-pressed="@(_mode == DashboardPeriodMode.ThisWeek ? "true" : "false")"
+                                    @onclick="() => ChangeModeAsync(DashboardPeriodMode.ThisWeek)"
+                                    class="rounded-full px-2.5 py-1 text-[11px] font-bold transition @(_mode == DashboardPeriodMode.ThisWeek ? "bg-white text-espresso-950" : "text-white/85 hover:text-white")">
+                                Week
+                            </button>
+                            <button type="button" aria-pressed="@(_mode == DashboardPeriodMode.ThisYear ? "true" : "false")"
+                                    @onclick="() => ChangeModeAsync(DashboardPeriodMode.ThisYear)"
+                                    class="rounded-full px-2.5 py-1 text-[11px] font-bold transition @(_mode == DashboardPeriodMode.ThisYear ? "bg-white text-espresso-950" : "text-white/85 hover:text-white")">
+                                Year
+                            </button>
+                        </div>
+
+                        <label class="mocha-glass-pill inline-flex cursor-pointer items-center rounded-full px-2.5 py-1" title="Pick custom month">
+                            <input type="month"
+                                   value="@_selectedMonthValue"
+                                   @onchange="OnMonthPickerChangedAsync"
+                                   aria-label="Choose a month"
+                                   class="cursor-pointer bg-transparent text-[11px] font-bold text-white [color-scheme:dark] focus:outline-none" />
+                        </label>
+                    </div>
+                </div>
+
+                <div class="relative mt-6 pt-14">
+                    @if (selectedPt is not null && maxAmt > 0)
+                    {
+                        var leftPct = points.Count > 1
+                            ? Math.Clamp(Math.Round((double)selectedIdx / (points.Count - 1) * 100.0, 1), 16.0, 84.0)
+                            : 50.0;
+
+                        <div class="pointer-events-none absolute top-0 z-20 -translate-x-1/2 transition-all duration-200"
+                             style="left: @leftPct.ToString("0.#", CultureInfo.InvariantCulture)%">
+                            <div class="whitespace-nowrap rounded-2xl border-2 border-espresso-950 bg-cream-25 px-3.5 py-2 text-espresso-950 shadow-[0_3px_0_rgba(26,15,10,0.4)]">
+                                <div class="flex items-center gap-2">
+                                    <SplitAmount Amount="selectedPt.Amount"
+                                                 CurrencyCode="@_currencyCode"
+                                                 CssClass="text-base font-extrabold text-espresso-950"
+                                                 DecimalCssClass="text-cocoa-400" />
+                                    <span class="rounded-full bg-espresso-950 px-2 py-0.5 text-[10px] font-bold text-white">
+                                        @(selectedPt.Amount == maxAmt ? $"Peak · {sharePct:0.#}%" : $"{sharePct:0.#}%")
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 text-[11px] font-semibold text-cocoa-500">
+                                    for @(selectedPt.TooltipLabel ?? selectedPt.Label)
+                                </p>
+                            </div>
+                            <div class="mx-auto h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-espresso-950"></div>
+                        </div>
+                    }
+
+                    <div class="flex items-stretch gap-3">
+                        <div class="hidden w-9 shrink-0 select-none flex-col justify-between pb-6 text-right text-[10px] font-bold tabular-nums text-white/55 sm:flex" aria-hidden="true">
+                            <span>@FormatCompactAxis(yTop)</span>
+                            <span>@FormatCompactAxis(yTop * 0.66m)</span>
+                            <span>@FormatCompactAxis(yTop * 0.33m)</span>
+                            <span>0</span>
+                        </div>
+
+                        <div class="flex flex-1 flex-col">
+                            <div class="relative flex h-36 items-end gap-[3px] border-b border-white/20 pb-0.5 sm:gap-[4px]">
+                                <div class="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-white/15"></div>
+                                <div class="pointer-events-none absolute inset-x-0 top-1/3 border-t border-dashed border-white/15"></div>
+                                <div class="pointer-events-none absolute inset-x-0 top-2/3 border-t border-dashed border-white/15"></div>
+
+                                @for (var i = 0; i < points.Count; i++)
+                                {
+                                    var idx = i;
+                                    var pt = points[i];
+                                    var isSelected = idx == selectedIdx && pt.Amount > 0;
+                                    var pct = maxAmt > 0 && pt.Amount > 0
+                                        ? Math.Max(10, (int)Math.Round(pt.Amount / maxAmt * 100m))
+                                        : 7;
+
+                                    <button type="button"
+                                            @onmouseenter="() => _selectedBarIndex = idx"
+                                            @onfocus="() => _selectedBarIndex = idx"
+                                            @onclick="() => _selectedBarIndex = idx"
+                                            title="@($"{pt.TooltipLabel ?? pt.Label}: {CurrencyHelper.Format(pt.Amount, _currencyCode)}")"
+                                            aria-label="@($"{pt.TooltipLabel ?? pt.Label}: {CurrencyHelper.Format(pt.Amount, _currencyCode)}")"
+                                            class="group relative flex h-full flex-1 flex-col items-center justify-end focus:outline-none">
+                                        @if (isSelected)
+                                        {
+                                            <span class="mb-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-white ring-2 ring-white/40"></span>
+                                        }
+                                        <span class="bar-rise w-full max-w-[14px] rounded-t-full transition-all duration-150 @(isSelected ? "bg-white shadow-[0_0_12px_rgba(255,255,255,0.55)]" : pt.Amount > 0 ? "bg-white/50 group-hover:bg-white/85" : "bg-white/15 group-hover:bg-white/30")"
+                                              style="height: @pct%; animation-delay: @(idx * 10)ms"></span>
+                                    </button>
+                                }
+                            </div>
+
+                            <div class="mt-2 flex items-center justify-between gap-[2px] select-none text-[10px] font-bold tabular-nums text-white/65" aria-hidden="true">
+                                @for (var li = 0; li < points.Count; li++)
+                                {
+                                    <span class="flex-1 truncate text-center">@(li % labelStep == 0 ? points[li].Label : "")</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mocha-hero-gradient relative flex flex-col justify-between overflow-hidden rounded-[26px] p-6 text-cream-25 sm:p-7 lg:col-span-5" aria-labelledby="budgets-heading">
+                @{
+                    var budgetedItems = _summary.CategoryBreakdown
+                        .Where(c => c.ActiveBudgetStatus.HasBudget)
+                        .OrderByDescending(c => c.ActiveBudgetStatus.IsOverBudget)
+                        .ThenByDescending(c => c.ActiveBudgetStatus.PercentageUsed)
+                        .ToList();
+
+                    var hasBudgets = budgetedItems.Count > 0 && _summary.TotalBudgetLimit > 0;
+                    var totalRemaining = _summary.TotalBudgetLimit - _summary.TotalBudgetWindowSpent;
+                    var deckCategory = budgetedItems.Count > 0
+                        ? budgetedItems[Math.Abs(_budgetDeckIndex) % budgetedItems.Count]
+                        : null;
+                }
+
+                <div>
+                    <div class="flex items-center justify-between gap-2">
+                        <p id="budgets-heading" class="text-[15px] font-bold text-white/90">
+                            @(hasBudgets ? (totalRemaining >= 0 ? "Remaining Budgets" : "Over Total Limits") : "This Week Spend")
+                        </p>
+                        <div class="flex items-center gap-1.5">
+                            <a href="categories" class="mocha-glass-pill rounded-full px-3.5 py-1 text-xs font-bold text-white transition">
+                                All Budgets
+                            </a>
+                            <button type="button" @onclick="() => OpenAddModal(null)"
+                                    title="Add expense"
+                                    aria-label="Quick add expense"
+                                    class="mocha-glass-pill flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold text-white transition">
+                                +
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <SplitAmount Amount="hasBudgets ? Math.Abs(totalRemaining) : _summary.ThisWeekTotalSpent"
+                                     CurrencyCode="@_currencyCode"
+                                     CssClass="font-display text-4xl font-bold leading-none text-white sm:text-[46px]"
+                                     DecimalCssClass="font-bold text-white/55" />
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        @if (_summary.OverBudgetCount > 0)
+                        {
+                            <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-cherry-600/90 px-3 py-1 text-[11px] font-bold text-white">
+                                <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                @_summary.OverBudgetCount @(_summary.OverBudgetCount == 1 ? "category" : "categories") over budget
+                            </span>
+                        }
+                        else if (_summary.NearLimitCount > 0)
+                        {
+                            <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-amber-600/90 px-3 py-1 text-[11px] font-bold text-white">
+                                @_summary.NearLimitCount near limit
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="mocha-glass-pill rounded-full px-3 py-1 text-[11px] font-bold text-white/95">
+                                All limits on track
+                            </span>
+                        }
+
+                        @if (hasBudgets)
+                        {
+                            var todayForPace = DateOnly.FromDateTime(DateTime.Today);
+                            var monthEndForPace = new DateOnly(todayForPace.Year, todayForPace.Month, 1).AddMonths(1).AddDays(-1);
+                            var daysLeftInMonth = Math.Max(1, monthEndForPace.DayNumber - todayForPace.DayNumber + 1);
+                            var safeDaily = totalRemaining > 0 ? totalRemaining / daysLeftInMonth : 0m;
+
+                            <span class="mocha-glass-pill rounded-full px-3 py-1 text-[11px] font-bold tabular-nums text-white/90">
+                                Limit: @CurrencyHelper.Format(_summary.TotalBudgetLimit, _currencyCode)
+                            </span>
+                            <span class="mocha-glass-pill rounded-full px-3 py-1 text-[11px] font-bold tabular-nums text-white/95">
+                                @(totalRemaining > 0
+                                    ? $"Safe spend: {CurrencyHelper.Format(safeDaily, _currencyCode)}/day ({daysLeftInMonth}d left)"
+                                    : "Budget cap reached")
+                            </span>
+                        }
+                    </div>
+
+                    <div class="mt-5 flex items-center gap-2">
+                        <button type="button"
+                                @onclick="() => OpenAddModal(null)"
+                                class="flex flex-1 items-center justify-center gap-1.5 rounded-full border-2 border-espresso-950 bg-cream-25 px-3 py-2 text-xs font-bold text-espresso-950 shadow-[0_3px_0_rgba(26,15,10,0.45)] transition hover:bg-latte-100 sm:text-[13px]">
+                            <span>+ Add Expense</span>
+                        </button>
+
+                        <button type="button"
+                                @onclick="CycleBudgetDeck"
+                                title="Cycle budgeted categories below"
+                                aria-label="Cycle budgeted categories"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-espresso-950 bg-cream-25 text-espresso-950 shadow-[0_3px_0_rgba(26,15,10,0.45)] transition hover:bg-latte-100">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m7 15 5 5 5-5" />
+                                <path d="m7 9 5-5 5 5" />
+                            </svg>
+                        </button>
+
+                        <a href="categories"
+                           class="flex flex-1 items-center justify-center gap-1.5 rounded-full border-2 border-espresso-950 bg-cream-25 px-3 py-2 text-xs font-bold text-espresso-950 shadow-[0_3px_0_rgba(26,15,10,0.45)] transition hover:bg-latte-100 sm:text-[13px]">
+                            <span>Manage Budgets</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    @if (deckCategory is not null)
+                    {
+                        var st = deckCategory.ActiveBudgetStatus;
+                        var deckIndexDisplay = (Math.Abs(_budgetDeckIndex) % budgetedItems.Count) + 1;
+                        var pctUsed = Math.Min(100, st.PercentageUsed);
+
+                        <div class="mx-6 h-2 rounded-t-2xl border-x border-t border-white/15 bg-white/12"></div>
+                        <div class="mx-3 h-2 rounded-t-2xl border-x border-t border-white/20 bg-white/18"></div>
+                        <button type="button"
+                                @onclick="CycleBudgetDeck"
+                                class="mocha-deck-layer w-full rounded-2xl p-4 text-left transition hover:border-white/45">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <span class="mocha-sticker-icon h-7 w-7 text-white" style="background-color: @deckCategory.ColorHex">
+                                        <CategoryIcon Icon="@deckCategory.Icon" CssClass="h-4 w-4" />
+                                    </span>
+                                    <span class="truncate font-display text-lg font-bold text-white">@deckCategory.CategoryName</span>
+                                </div>
+                                <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold @(st.IsOverBudget ? "bg-cherry-600 text-white" : st.IsNearLimit ? "bg-amber-600 text-white" : "bg-white/20 text-white")">
+                                    @(st.IsOverBudget ? $"Over by {CurrencyHelper.Format(st.OverAmount, _currencyCode)}" : $"{st.PercentageUsed:0}% used")
+                                </span>
+                            </div>
+
+                            <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                                <div class="h-full rounded-full @(st.IsOverBudget ? "bg-cherry-100" : "bg-white")"
+                                     style="width: @pctUsed.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                            </div>
+
+                            <div class="mt-2.5 flex items-baseline justify-between gap-2 text-xs">
+                                <span class="font-bold tabular-nums text-white/95">
+                                    @CurrencyHelper.Format(st.Spent, _currencyCode)
+                                    <span class="font-normal text-white/65">/ @CurrencyHelper.Format(st.Limit!.Value, _currencyCode)</span>
+                                </span>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-white/70">
+                                    @st.Period · @deckIndexDisplay/@budgetedItems.Count
+                                </span>
+                            </div>
+                        </button>
+
+                        @if (budgetedItems.Count > 1)
+                        {
+                            var activeIdx = Math.Abs(_budgetDeckIndex) % budgetedItems.Count;
+                            <div class="mt-2.5 flex items-center justify-center gap-1.5" role="group" aria-label="Select budgeted category">
+                                @for (var di = 0; di < budgetedItems.Count; di++)
+                                {
+                                    var targetIdx = di;
+                                    var isCurrent = di == activeIdx;
+                                    <button type="button"
+                                            @onclick="() => _budgetDeckIndex = targetIdx"
+                                            aria-label="Show @budgetedItems[di].CategoryName budget"
+                                            aria-pressed="@(isCurrent ? "true" : "false")"
+                                            class="h-1.5 rounded-full transition-all @(isCurrent ? "w-5 bg-white" : "w-1.5 bg-white/35 hover:bg-white/65")"></button>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="mocha-deck-layer flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-white/85">
+                            <span>Set weekly or monthly budget caps on your categories.</span>
+                            <a href="categories" class="ml-2 shrink-0 font-bold underline">Configure →</a>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+
+        @{
+            var todayDate = DateOnly.FromDateTime(DateTime.Today);
+            var effectiveEnd = _summary.PeriodEnd < todayDate ? _summary.PeriodEnd : todayDate;
+            var elapsedDays = Math.Max(1, effectiveEnd.DayNumber - _summary.PeriodStart.DayNumber + 1);
+            var dailyPace = _summary.PeriodTotalSpent / elapsedDays;
+            var noSpendDays = _mode == DashboardPeriodMode.ThisYear
+                ? 0
+                : _summary.DailySpend.Count(p => p.Date <= todayDate && p.Amount == 0);
+            var topCat = _summary.CategoryBreakdown.OrderByDescending(c => c.PeriodSpent).FirstOrDefault(c => c.PeriodSpent > 0);
+        }
+        <div class="mocha-stagger grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            <div class="mocha-card p-4">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">This Week</p>
+                <div class="mt-1.5">
+                    <SplitAmount Amount="_summary.ThisWeekTotalSpent"
+                                 CurrencyCode="@_currencyCode"
+                                 CssClass="font-display text-2xl font-bold text-espresso-950"
+                                 DecimalCssClass="text-cocoa-400 font-bold" />
+                </div>
+                <p class="mt-1 text-[11px] font-semibold text-cocoa-500">
+                    @_summary.ThisWeekExpenseCount @(_summary.ThisWeekExpenseCount == 1 ? "expense" : "expenses") logged
+                </p>
+            </div>
+
+            <div class="mocha-card p-4">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Avg. Expense</p>
+                <div class="mt-1.5">
+                    <SplitAmount Amount="_summary.AverageExpense"
+                                 CurrencyCode="@_currencyCode"
+                                 CssClass="font-display text-2xl font-bold text-espresso-950"
+                                 DecimalCssClass="text-cocoa-400 font-bold" />
+                </div>
+                <p class="mt-1 text-[11px] font-semibold text-cocoa-500">
+                    Across @_summary.PeriodExpenseCount @(_summary.PeriodExpenseCount == 1 ? "entry" : "entries")
+                </p>
+            </div>
+
+            <div class="mocha-card p-4">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Daily Pace</p>
+                <div class="mt-1.5">
+                    <SplitAmount Amount="dailyPace"
+                                 CurrencyCode="@_currencyCode"
+                                 CssClass="font-display text-2xl font-bold text-espresso-950"
+                                 DecimalCssClass="text-cocoa-400 font-bold" />
+                </div>
+                <p class="mt-1 text-[11px] font-semibold text-cocoa-500">
+                    @(_mode == DashboardPeriodMode.ThisYear
+                        ? $"Over {elapsedDays} days in period"
+                        : $"{elapsedDays}d active · {noSpendDays} calm no-spend {(noSpendDays == 1 ? "day" : "days")}")
+                </p>
+            </div>
+
+            <div class="mocha-card p-4">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Top Category</p>
+                @if (topCat is not null)
+                {
+                    <div class="mt-1.5 flex items-center gap-2">
+                        <span class="mocha-sticker-icon h-7 w-7 text-white" style="background-color: @topCat.ColorHex">
+                            <CategoryIcon Icon="@topCat.Icon" CssClass="h-3.5 w-3.5" />
+                        </span>
+                        <a href="expenses?categoryId=@topCat.CategoryId" class="truncate font-display text-lg font-bold text-espresso-950 hover:underline">
+                            @topCat.CategoryName
+                        </a>
+                    </div>
+                    <p class="mt-1 text-[11px] font-semibold text-cocoa-500">
+                        @topCat.SharePercentage.ToString("0.#")% of @_summary.PeriodLabel
+                    </p>
+                }
+                else
+                {
+                    <p class="mt-2 font-display text-lg font-bold text-cocoa-400">No spend yet</p>
+                    <p class="mt-1 text-[11px] font-semibold text-cocoa-500">Log an expense to start</p>
+                }
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+            <section class="mocha-card flex flex-col p-6 lg:col-span-6" aria-labelledby="recent-heading">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <h2 id="recent-heading" class="text-2xl font-bold text-espresso-950">Recent Expenses</h2>
+                    <a href="expenses" class="text-link text-xs">View All</a>
+                </div>
+
+                @if (_summary.FrequentExpenses.Count > 0)
+                {
+                    <div class="mb-4 rounded-2xl border border-latte-200 bg-latte-100/60 p-3">
+                        <p class="mb-2 text-[10px] font-bold uppercase tracking-wider text-cocoa-500">1-Tap Quick Log</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach (var tpl in _summary.FrequentExpenses)
+                            {
+                                <button type="button"
+                                        @onclick="() => OpenTemplateModal(tpl)"
+                                        title="Log @tpl.Title (@CurrencyHelper.Format(tpl.Amount, _currencyCode)) today"
+                                        class="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-latte-300 bg-cream-25 px-2.5 py-1 text-xs font-bold text-espresso-950 shadow-[0_2px_0_#E7DBCE] transition hover:-translate-y-0.5 hover:border-espresso-900 hover:bg-latte-100">
+                                    <span class="h-2 w-2 rounded-full" style="background-color: @tpl.CategoryColorHex" aria-hidden="true"></span>
+                                    <span class="max-w-[110px] truncate">@tpl.Title</span>
+                                    <span class="text-[11px] tabular-nums text-cocoa-500">@CurrencyHelper.Format(tpl.Amount, _currencyCode)</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if (_summary.RecentExpenses.Count == 0)
+                {
+                    <div class="flex flex-1 flex-col items-center justify-center py-10 text-center">
+                        <p class="text-sm font-medium text-cocoa-500">No expenses logged yet.</p>
+                        <button type="button" @onclick="() => OpenAddModal(null)" class="mocha-btn-primary mt-3">+ Log First Expense</button>
+                    </div>
+                }
+                else
+                {
+                    var budgetByCategory = _summary.CategoryBreakdown.ToDictionary(c => c.CategoryId, c => c.ActiveBudgetStatus);
+
+                    <div class="flex-1 space-y-2.5">
+                        @foreach (var exp in _summary.RecentExpenses)
+                        {
+                            budgetByCategory.TryGetValue(exp.CategoryId, out var catBudget);
+                            var badgeClass = catBudget switch
+                            {
+                                { IsOverBudget: true } => "chip-over",
+                                { IsNearLimit: true } => "chip-near",
+                                { HasBudget: true } => "chip-ok",
+                                _ => "chip-none"
+                            };
+                            var badgeLabel = catBudget switch
+                            {
+                                { IsOverBudget: true } => "Over budget",
+                                { IsNearLimit: true } => "Near limit",
+                                { HasBudget: true } => "On track",
+                                _ => exp.CategoryName
+                            };
+
+                            <div class="bento-row group flex items-center justify-between gap-3 px-4 py-3">
+                                <div class="flex min-w-0 flex-1 items-center gap-3">
+                                    <span class="mocha-sticker-icon h-10 w-10 text-cream-25"
+                                          style="background-color: @exp.CategoryColorHex">
+                                        <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-bold text-espresso-950">@exp.Title</p>
+                                        <p class="truncate text-[11px] font-semibold text-cocoa-500">
+                                            @exp.Date.ToString("MMM d, yyyy") · @exp.CategoryName
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <span class="chip hidden sm:inline-flex @badgeClass">@badgeLabel</span>
+
+                                <div class="flex shrink-0 items-center gap-2">
+                                    <SplitAmount Amount="exp.Amount"
+                                                 CurrencyCode="@_currencyCode"
+                                                 ShowNegativeSign="true"
+                                                 CssClass="@($"text-sm font-extrabold {(catBudget is { IsOverBudget: true } ? "text-cherry-600" : "text-espresso-950")}")"
+                                                 DecimalCssClass="opacity-65 font-bold" />
+                                    <button type="button"
+                                            @onclick="() => OpenRepeatModal(exp)"
+                                            aria-label="Repeat @exp.Title today"
+                                            title="Log again today"
+                                            class="rounded-full p-1.5 text-cocoa-500 opacity-70 transition hover:bg-cream-25 hover:text-espresso-950 group-hover:opacity-100 focus-visible:opacity-100">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="m17 2 4 4-4 4" />
+                                            <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                                            <path d="m7 22-4-4 4-4" />
+                                            <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                                        </svg>
+                                    </button>
+                                    <button type="button"
+                                            @onclick="() => OpenEditModal(exp)"
+                                            aria-label="Edit @exp.Title"
+                                            title="Edit expense"
+                                            class="rounded-full p-1.5 text-cocoa-500 opacity-70 transition hover:bg-cream-25 hover:text-espresso-950 group-hover:opacity-100 focus-visible:opacity-100">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="flex flex-col gap-3.5 lg:col-span-6" aria-labelledby="cat-summary-heading">
+                <div class="flex items-center justify-between gap-3 px-1">
+                    <h2 id="cat-summary-heading" class="text-2xl font-bold text-espresso-950">Category Budgets</h2>
+                    <a href="categories" class="text-link text-xs">Manage →</a>
+                </div>
+
+                @if (_summary.CategoryBreakdown.Count == 0)
+                {
+                    <div class="mocha-card flex flex-col items-center justify-center p-8 text-center">
+                        <p class="text-sm font-medium text-cocoa-500">No categories yet.</p>
+                        <a href="categories" class="mocha-btn-primary mt-3">Create Category</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+                        @foreach (var item in _summary.CategoryBreakdown)
+                        {
+                            var st = item.ActiveBudgetStatus;
+                            var trendColor = st.Level switch
+                            {
+                                BudgetStatusLevel.OverBudget => "text-cherry-700",
+                                BudgetStatusLevel.NearLimit => "text-amber-700",
+                                BudgetStatusLevel.OnTrack => "text-sage-700",
+                                _ => "text-cocoa-500"
+                            };
+                            var barColor = st.Level switch
+                            {
+                                BudgetStatusLevel.OverBudget => "bg-cherry-600",
+                                BudgetStatusLevel.NearLimit => "bg-amber-600",
+                                _ => "bg-sage-600"
+                            };
+                            var barPct = st.HasBudget ? Math.Min(100, st.PercentageUsed) : item.SharePercentage;
+
+                            <div class="mocha-card mocha-card-interactive group flex flex-col justify-between gap-4 p-5 @(st.IsOverBudget ? "panel-over" : "")">
+                                <div class="flex items-start justify-between gap-2">
+                                    <a href="expenses?categoryId=@item.CategoryId" class="flex min-w-0 items-center gap-2.5 hover:underline" title="View @item.CategoryName expenses">
+                                        <span class="mocha-sticker-icon h-9 w-9 bg-latte-100/80" style="color: @item.ColorHex">
+                                            <CategoryIcon Icon="@item.Icon" CssClass="h-4.5 w-4.5" />
+                                        </span>
+                                        <span class="truncate font-display text-xl font-bold text-espresso-950">@item.CategoryName</span>
+                                    </a>
+                                    <button type="button"
+                                            @onclick="() => OpenAddModal(item.CategoryId)"
+                                            title="Quick add expense to @item.CategoryName"
+                                            aria-label="Quick add expense to @item.CategoryName"
+                                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-espresso-900 bg-latte-100 text-sm font-bold text-espresso-950 opacity-85 transition hover:scale-105 hover:bg-espresso-950 hover:text-white group-hover:opacity-100 focus-visible:opacity-100">
+                                        +
+                                    </button>
+                                </div>
+
+                                <div>
+                                    <SplitAmount Amount="item.PeriodSpent"
+                                                 CurrencyCode="@_currencyCode"
+                                                 CssClass="text-[28px] font-extrabold leading-none text-espresso-950 sm:text-[32px]"
+                                                 DecimalCssClass="text-cocoa-400 font-bold" />
+
+                                    <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                                        @if (st.HasBudget)
+                                        {
+                                            <span class="truncate font-bold @trendColor">
+                                                @if (st.IsOverBudget)
+                                                {
+                                                    <span>! @st.PercentageUsed.ToString("0")% · @CurrencyHelper.Format(st.OverAmount, _currencyCode) over</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>↗ @st.PercentageUsed.ToString("0")% of @CurrencyHelper.Format(st.Limit!.Value, _currencyCode) @st.Period.ToString().ToLowerInvariant()</span>
+                                                }
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="font-semibold text-cocoa-500">
+                                                @item.ExpenseCount @(item.ExpenseCount == 1 ? "entry" : "entries") · @item.SharePercentage.ToString("0")% share
+                                            </span>
+                                        }
+                                    </div>
+
+                                    @if (st.HasBudget)
+                                    {
+                                        <div class="meter mt-2">
+                                            <span class="@barColor" style="width: @barPct.ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+
+        @if (_summary.CategoryBreakdown.Any(c => c.PeriodSpent > 0))
+        {
+            <section class="mocha-card p-6" aria-labelledby="share-heading">
+                <div class="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div>
+                        <h2 id="share-heading" class="text-2xl font-bold text-espresso-950">Spending Share</h2>
+                        <p class="text-xs font-semibold text-cocoa-500">Proportional breakdown for @_summary.PeriodLabel — hover a slice or category to inspect.</p>
+                    </div>
+                    <a href="categories" class="text-link text-xs">
+                        Configure Categories &amp; Limits →
+                    </a>
+                </div>
+                <DonutChart Items="_summary.CategoryBreakdown"
+                            CurrencyCode="@_currencyCode"
+                            OnQuickAdd="id => OpenAddModal(id)" />
+            </section>
+        }
+    </div>
+}
+
+<ExpenseModal IsOpen="_isModalOpen"
+              UserId="_userId"
+              CurrencyCode="@_currencyCode"
+              Categories="_categories"
+              Model="_modalModel"
+              OnCancel="() => _isModalOpen = false"
+              OnSaved="HandleExpenseSavedAsync"
+              OnDeleted="HandleExpenseDeletedAsync" />
+
+<OnboardingModal IsOpen="_isOnboardingOpen"
+                 UserId="_userId"
+                 FullName="@_fullName"
+                 CurrencyCode="@_currencyCode"
+                 ExistingCategories="_categories"
+                 OnCompleted="HandleOnboardingCompletedAsync"
+                 OnDismiss="DismissOnboarding" />
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "welcome")]
+    public string? WelcomeQuery { get; set; }
+
+    private int _userId;
+    private string _fullName = "Friend";
+    private string _currencyCode = "USD";
+    private bool _isLoading = true;
+    private bool _isSeedingSample;
+
+    private DashboardPeriodMode _mode = DashboardPeriodMode.ThisMonth;
+    private int _selectedYear = DateTime.Today.Year;
+    private int _selectedMonth = DateTime.Today.Month;
+    private string _selectedMonthValue => $"{_selectedYear:0000}-{_selectedMonth:00}";
+
+    private int? _selectedBarIndex;
+    private int _budgetDeckIndex;
+
+    private void CycleBudgetDeck() => _budgetDeckIndex++;
+
+    private DashboardSummary? _summary;
+    private IReadOnlyList<CategoryListItem> _categories = [];
+
+    private bool _isModalOpen;
+    private ExpenseInput _modalModel = new();
+    private bool _isOnboardingOpen;
+    private bool _onboardingDismissed;
+    private string? _toastMessage;
+    private bool _toastIsWarning;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+
+        var authState = await AuthStateTask;
+        var id = UserSessionHelper.GetUserId(authState.User);
+        if (!id.HasValue)
+        {
+            return;
+        }
+
+        _userId = id.Value;
+        var user = await AuthService.GetUserByIdAsync(_userId);
+        if (user is not null)
+        {
+            _fullName = user.FullName;
+            _currencyCode = user.CurrencyCode;
+        }
+        else
+        {
+            _fullName = UserSessionHelper.GetFullName(authState.User);
+            _currencyCode = UserSessionHelper.GetCurrencyCode(authState.User);
+        }
+
+        await LoadDataAsync();
+
+        var isWelcome = string.Equals(WelcomeQuery, "1", StringComparison.Ordinal)
+            || (QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query).TryGetValue("welcome", out var wVal) && string.Equals(wVal.ToString(), "1", StringComparison.Ordinal));
+
+        if (!_onboardingDismissed && (isWelcome || _categories.Count == 0))
+        {
+            _isOnboardingOpen = true;
+        }
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+            _summary = await ExpenseService.GetDashboardSummaryAsync(_userId, _mode, _selectedYear, _selectedMonth);
+            _selectedBarIndex = null;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ChangeModeAsync(DashboardPeriodMode mode)
+    {
+        _mode = mode;
+        if (mode == DashboardPeriodMode.ThisMonth || mode == DashboardPeriodMode.ThisYear)
+        {
+            _selectedYear = DateTime.Today.Year;
+            _selectedMonth = DateTime.Today.Month;
+        }
+        await LoadDataAsync();
+    }
+
+    private async Task OnMonthPickerChangedAsync(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        if (DateTime.TryParseExact(raw, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
+            _selectedYear = parsed.Year;
+            _selectedMonth = parsed.Month;
+            _mode = DashboardPeriodMode.CustomMonth;
+            await LoadDataAsync();
+        }
+    }
+
+    private int ResolveSelectedBarIndex(IReadOnlyList<DailySpendPoint> points)
+    {
+        if (points.Count == 0)
+        {
+            return -1;
+        }
+
+        if (_selectedBarIndex.HasValue && _selectedBarIndex.Value >= 0 && _selectedBarIndex.Value < points.Count)
+        {
+            return _selectedBarIndex.Value;
+        }
+
+        var max = points.Max(p => p.Amount);
+        if (max <= 0)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < points.Count; i++)
+        {
+            if (points[i].Amount == max)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static string GetFirstName(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            return "there";
+        }
+        var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 0 ? parts[0] : fullName.Trim();
+    }
+
+    private static string FormatCompactAxis(decimal val)
+    {
+        if (val >= 1000m)
+        {
+            return $"{val / 1000m:0.#}k";
+        }
+        return $"{Math.Round(val):0}";
+    }
+
+    private void OpenAddModal(int? preselectedCategoryId)
+    {
+        var defaultCatId = preselectedCategoryId ?? (_categories.Count > 0 ? _categories[0].Id : 0);
+        _modalModel = new ExpenseInput
+        {
+            CategoryId = defaultCatId,
+            Date = DateOnly.FromDateTime(DateTime.Today)
+        };
+        _isModalOpen = true;
+    }
+
+    private void OpenEditModal(ExpenseListItem item)
+    {
+        _modalModel = new ExpenseInput
+        {
+            Id = item.Id,
+            Title = item.Title,
+            Amount = item.Amount,
+            CategoryId = item.CategoryId,
+            Date = item.Date,
+            Notes = item.Notes
+        };
+        _isModalOpen = true;
+    }
+
+    private void OpenRepeatModal(ExpenseListItem item)
+    {
+        _modalModel = new ExpenseInput
+        {
+            Title = item.Title,
+            Amount = item.Amount,
+            CategoryId = item.CategoryId,
+            Date = DateOnly.FromDateTime(DateTime.Today),
+            Notes = item.Notes
+        };
+        _isModalOpen = true;
+    }
+
+    private void OpenTemplateModal(FrequentExpenseTemplate tpl)
+    {
+        _modalModel = new ExpenseInput
+        {
+            Title = tpl.Title,
+            Amount = tpl.Amount,
+            CategoryId = tpl.CategoryId,
+            Date = DateOnly.FromDateTime(DateTime.Today)
+        };
+        _isModalOpen = true;
+    }
+
+    private async Task HandleExpenseDeletedAsync()
+    {
+        _isModalOpen = false;
+        await LoadDataAsync();
+        _toastIsWarning = false;
+        _toastMessage = "Expense deleted.";
+    }
+
+    private void OpenOnboardingModal() => _isOnboardingOpen = true;
+
+    private void DismissOnboarding()
+    {
+        _isOnboardingOpen = false;
+        _onboardingDismissed = true;
+        if (WelcomeQuery is not null)
+        {
+            Navigation.NavigateTo("/", replace: true);
+        }
+    }
+
+    private async Task HandleOnboardingCompletedAsync(string updatedCurrencyCode)
+    {
+        _isOnboardingOpen = false;
+        _onboardingDismissed = true;
+        _currencyCode = updatedCurrencyCode;
+        await LoadDataAsync();
+        _toastIsWarning = false;
+        _toastMessage = "Categories and budgets saved! You're ready to track.";
+        if (WelcomeQuery is not null)
+        {
+            Navigation.NavigateTo("/", replace: true);
+        }
+    }
+
+    private async Task HandleExpenseSavedAsync(SaveExpenseResult result)
+    {
+        _isModalOpen = false;
+        await LoadDataAsync();
+
+        if (result.UpdatedBudgetStatus is { IsOverBudget: true } over)
+        {
+            _toastIsWarning = true;
+            _toastMessage = $"{over.CategoryName} is now {CurrencyHelper.Format(over.OverAmount, _currencyCode)} over its {over.Period.ToString().ToLowerInvariant()} budget of {CurrencyHelper.Format(over.Limit!.Value, _currencyCode)}.";
+        }
+        else if (result.UpdatedBudgetStatus is { IsNearLimit: true } near)
+        {
+            _toastIsWarning = false;
+            _toastMessage = $"Expense saved. {near.CategoryName} is at {near.PercentageUsed:0}% of its {near.Period.ToString().ToLowerInvariant()} budget.";
+        }
+        else
+        {
+            _toastIsWarning = false;
+            _toastMessage = "Expense saved.";
+        }
+    }
+
+    private async Task LoadSampleDataAsync()
+    {
+        _isSeedingSample = true;
+        try
+        {
+            await ExpenseService.LoadSampleExpensesAsync(_userId);
+            await LoadDataAsync();
+            _toastIsWarning = false;
+            _toastMessage = "Sample expenses added. Check the charts and budgets above.";
+        }
+        finally
+        {
+            _isSeedingSample = false;
+        }
+    }
+}

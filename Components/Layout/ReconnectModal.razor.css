@@ -1,0 +1,122 @@
+.components-reconnect-first-attempt-visible,
+.components-reconnect-repeated-attempt-visible,
+.components-reconnect-failed-visible,
+.components-pause-visible,
+.components-resume-failed-visible,
+.components-rejoining-animation {
+    display: none;
+}
+
+#components-reconnect-modal.components-reconnect-show .components-reconnect-first-attempt-visible,
+#components-reconnect-modal.components-reconnect-show .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-paused .components-pause-visible,
+#components-reconnect-modal.components-reconnect-resume-failed .components-resume-failed-visible,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
+#components-reconnect-modal.components-reconnect-retrying .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-failed .components-reconnect-failed-visible {
+    display: block;
+}
+
+#components-reconnect-modal {
+    background-color: #fffcf6;
+    color: #1a0f0a;
+    font-family: "Figtree", "Segoe UI", system-ui, sans-serif;
+    font-size: 0.9375rem;
+    width: 21rem;
+    margin: 20vh auto;
+    padding: 2rem;
+    border: 2px solid #2c1a12;
+    border-radius: 1.5rem;
+    box-shadow: 0 6px 0 #cdb59f, 0 24px 48px -12px rgba(26, 15, 10, 0.35);
+    opacity: 0;
+    transition: display 0.5s allow-discrete, overlay 0.5s allow-discrete;
+    animation: components-reconnect-modal-fadeOutOpacity 0.5s both;
+}
+
+#components-reconnect-modal[open] {
+    animation: components-reconnect-modal-slideUp 0.6s cubic-bezier(.05, .89, .25, 1.02) 0.15s, components-reconnect-modal-fadeInOpacity 0.4s ease-in-out 0.15s;
+    animation-fill-mode: both;
+}
+
+#components-reconnect-modal::backdrop {
+    background-color: rgba(26, 15, 10, 0.55);
+    animation: components-reconnect-modal-fadeInOpacity 0.4s ease-in-out;
+    opacity: 1;
+}
+
+@keyframes components-reconnect-modal-slideUp {
+    0% { transform: translateY(20px) scale(0.96); }
+    100% { transform: translateY(0); }
+}
+
+@keyframes components-reconnect-modal-fadeInOpacity {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+@keyframes components-reconnect-modal-fadeOutOpacity {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+.components-reconnect-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+#components-reconnect-modal p {
+    margin: 0;
+    text-align: center;
+    font-weight: 600;
+}
+
+#components-reconnect-modal button {
+    min-height: 2.75rem;
+    border: 2px solid #1a0f0a;
+    background-color: #1a0f0a;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 700;
+    padding: 0.5rem 1.5rem;
+    border-radius: 9999px;
+    box-shadow: 0 3px 0 #734b36;
+    cursor: pointer;
+}
+
+#components-reconnect-modal button:hover {
+    background-color: #3e261b;
+}
+
+#components-reconnect-modal button:focus-visible {
+    outline: 3px solid #b67443;
+    outline-offset: 2px;
+}
+
+.components-rejoining-animation {
+    position: relative;
+    width: 72px;
+    height: 72px;
+}
+
+.components-rejoining-animation div {
+    position: absolute;
+    border: 3px solid #b67443;
+    opacity: 1;
+    border-radius: 50%;
+    animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.components-rejoining-animation div:nth-child(2) {
+    animation-delay: -0.5s;
+}
+
+@keyframes components-rejoining-animation {
+    0% { top: 36px; left: 36px; width: 0; height: 0; opacity: 0; }
+    4.9% { top: 36px; left: 36px; width: 0; height: 0; opacity: 0; }
+    5% { top: 36px; left: 36px; width: 0; height: 0; opacity: 1; }
+    100% { top: 0; left: 0; width: 72px; height: 72px; opacity: 0; }
+}

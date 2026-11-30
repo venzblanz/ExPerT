@@ -1,0 +1,17 @@
+# Build outputs & caches
+bin/
+obj/
+ExPerT/
+.vs/
+node_modules/
+
+# Local SQLite database & secrets
+*.db
+*.db-shm
+*.db-wal
+appsettings.Development.json
+.env
+
+# Local backups & agent tooling
+design-backup/
+.agents/

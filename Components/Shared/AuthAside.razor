@@ -1,0 +1,67 @@
+<div class="ink-panel hidden flex-col justify-between p-10 lg:col-span-5 lg:flex xl:p-12">
+    <div>
+        <div class="flex items-center gap-3">
+            <span class="sticker h-11 w-11 bg-receipt">
+                <BrandSprite CssClass="h-8 w-8" />
+            </span>
+            <div>
+                <span class="block font-display text-2xl leading-none text-white">ExPerT</span>
+                <span class="mt-1 block text-sm text-white/75">Personal expense tracker</span>
+            </div>
+        </div>
+
+        <p class="mt-14 max-w-md font-display text-[clamp(2.25rem,3.4vw,3rem)] leading-[1.05] text-white">@Headline</p>
+        @if (!string.IsNullOrWhiteSpace(Intro))
+        {
+            <p class="mt-4 max-w-md text-[15px] leading-relaxed text-white/85">@Intro</p>
+        }
+
+        @ChildContent
+    </div>
+
+    <div class="mt-10 space-y-6">
+        @if (ShowReceipt)
+        {
+            <div class="receipt px-6 pb-8 pt-5 text-espresso-950" aria-hidden="true">
+                <p class="font-display text-xl">Budgets</p>
+                <div class="receipt-rule my-3"></div>
+                <ul class="space-y-3.5">
+                    @foreach (var line in Lines)
+                    {
+                        var over = line.Spent > line.Limit;
+                        var pct = Math.Min(100m, line.Spent / line.Limit * 100m);
+                        <li>
+                            <div class="flex items-baseline gap-2">
+                                <span class="font-bold">@line.Name</span>
+                                <span class="receipt-dots"></span>
+                                <span class="text-sm font-semibold tabular-nums">@CurrencyHelper.Format(line.Spent, "USD") <span class="font-medium text-cocoa-500">of @CurrencyHelper.Format(line.Limit, "USD")</span></span>
+                            </div>
+                            <div class="meter mt-1.5"><span class="@(over ? "bg-cherry-600" : "bg-sage-600")" style="width: @((int)pct)%"></span></div>
+                            <p class="mt-1 text-sm font-semibold @(over ? "text-cherry-700" : "text-sage-700")">
+                                @(over ? $"Over by {CurrencyHelper.Format(line.Spent - line.Limit, "USD")}" : $"{CurrencyHelper.Format(line.Limit - line.Spent, "USD")} left")
+                            </p>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <p class="text-sm text-white/75">Your data is stored locally. Cloud sync is optional.</p>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Headline { get; set; } = string.Empty;
+    [Parameter] public string? Intro { get; set; }
+    [Parameter] public bool ShowReceipt { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private sealed record SampleLine(string Name, decimal Spent, decimal Limit);
+
+    private static readonly SampleLine[] Lines =
+    [
+        new("Groceries", 482.30m, 450.00m),
+        new("Dining out", 96.50m, 200.00m),
+        new("Transport", 38.00m, 120.00m)
+    ];
+}

@@ -1,0 +1,529 @@
+@page "/expenses"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@inject ExpenseService ExpenseService
+@inject CategoryService CategoryService
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Expenses | ExPerT</PageTitle>
+
+<div class="space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <h1 class="page-title">Expenses</h1>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="@BuildExportUrl()" download class="mocha-btn-secondary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Export CSV
+            </a>
+            <button type="button" @onclick="OpenAddModal" class="mocha-btn-primary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                Add expense
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_toastMessage))
+    {
+        <div class="notice @(_toastIsWarning ? "notice-warn" : "notice-ok")" role="status">
+            <span>@_toastMessage</span>
+            <button type="button" @onclick="() => _toastMessage = null" class="text-link text-sm">Dismiss</button>
+        </div>
+    }
+
+    <section class="panel space-y-4 p-4 sm:p-5" aria-label="Filter expenses">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+                <label for="filter-search" class="field-label">Search</label>
+                <input id="filter-search"
+                       type="search"
+                       @bind="_filter.Search"
+                       @bind:event="oninput"
+                       @bind:after="LoadExpensesAsync"
+                       placeholder="Title or notes"
+                       class="mocha-input" />
+            </div>
+
+            <div>
+                <label for="filter-category" class="field-label">Category</label>
+                <select id="filter-category" @bind="_selectedCategoryIdString" @bind:after="OnCategoryFilterChangedAsync" class="mocha-input">
+                    <option value="">All categories</option>
+                    @foreach (var cat in _categories)
+                    {
+                        <option value="@cat.Id">@cat.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div>
+                <label for="filter-range" class="field-label">Date range</label>
+                <select id="filter-range" @bind="_filter.DatePreset" @bind:after="LoadExpensesAsync" class="mocha-input">
+                    <option value="@DateFilterPreset.ThisMonth">This month</option>
+                    <option value="@DateFilterPreset.ThisWeek">This week (Mon to Sun)</option>
+                    <option value="@DateFilterPreset.LastMonth">Last month</option>
+                    <option value="@DateFilterPreset.AllTime">All time</option>
+                    <option value="@DateFilterPreset.Custom">Custom range</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="filter-sort" class="field-label">Sort by</label>
+                <select id="filter-sort" @bind="_filter.SortOrder" @bind:after="LoadExpensesAsync" class="mocha-input">
+                    <option value="@ExpenseSortOrder.DateDesc">Newest first</option>
+                    <option value="@ExpenseSortOrder.DateAsc">Oldest first</option>
+                    <option value="@ExpenseSortOrder.AmountDesc">Highest amount</option>
+                    <option value="@ExpenseSortOrder.AmountAsc">Lowest amount</option>
+                </select>
+            </div>
+        </div>
+
+        @if (_filter.DatePreset == DateFilterPreset.Custom)
+        {
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="filter-start" class="field-label">Start date</label>
+                    <InputDate id="filter-start" @bind-Value="_filter.StartDate" @bind-Value:after="LoadExpensesAsync" class="mocha-input" />
+                </div>
+                <div>
+                    <label for="filter-end" class="field-label">End date</label>
+                    <InputDate id="filter-end" @bind-Value="_filter.EndDate" @bind-Value:after="LoadExpensesAsync" class="mocha-input" />
+                </div>
+            </div>
+        }
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-latte-200 pt-4" aria-live="polite">
+            <p class="text-cocoa-600">
+                Showing <strong class="text-espresso-950">@_expenses.Count</strong>
+                @(_expenses.Count == 1 ? "expense" : "expenses"), totaling
+                <strong class="tabular-nums text-espresso-950">@CurrencyHelper.Format(_expenses.Sum(e => e.Amount), _currencyCode)</strong>
+            </p>
+            <button type="button" @onclick="ResetFiltersAsync" class="text-link text-sm">Reset filters</button>
+        </div>
+    </section>
+
+    <section class="panel p-5 sm:p-6" aria-label="Expense list">
+        @if (_isLoading)
+        {
+            <p class="p-8 text-center text-cocoa-600" role="status">Loading your expenses...</p>
+        }
+        else if (_expenses.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <h2 class="panel-title">No matching expenses</h2>
+                <p class="mx-auto mt-2 max-w-sm text-cocoa-600">Try a wider date range or clear the search, or add a new expense.</p>
+                <button type="button" @onclick="OpenAddModal" class="mocha-btn-primary mt-5">Add expense</button>
+            </div>
+        }
+        else
+        {
+            var totalFiltered = _expenses.Sum(e => e.Amount);
+            var peakExpense = _expenses.OrderByDescending(e => e.Amount).First();
+            var filteredByCat = _expenses
+                .GroupBy(e => new { e.CategoryId, e.CategoryName, e.CategoryColorHex })
+                .Select(g => new
+                {
+                    g.Key.CategoryId,
+                    g.Key.CategoryName,
+                    g.Key.CategoryColorHex,
+                    Total = g.Sum(x => x.Amount),
+                    Pct = totalFiltered > 0 ? Math.Round((double)(g.Sum(x => x.Amount) / totalFiltered * 100m), 1) : 0d
+                })
+                .OrderByDescending(x => x.Total)
+                .ToList();
+
+            <div class="mb-6 rounded-2xl border border-latte-200 bg-latte-100/65 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Filtered Breakdown</span>
+                    <span class="chip chip-none text-[11px]">
+                        Largest: <strong class="text-espresso-950">@peakExpense.Title</strong> · @CurrencyHelper.Format(peakExpense.Amount, _currencyCode)
+                    </span>
+                </div>
+
+                @if (totalFiltered > 0)
+                {
+                    <div class="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-latte-200" aria-hidden="true">
+                        @foreach (var slice in filteredByCat)
+                        {
+                            <div title="@($"{slice.CategoryName}: {CurrencyHelper.Format(slice.Total, _currencyCode)} ({slice.Pct:0.#}%)")"
+                                 style="width: @slice.Pct.ToString("0.#", CultureInfo.InvariantCulture)%; background-color: @slice.CategoryColorHex"
+                                 class="h-full transition-all duration-300 first:rounded-l-full last:rounded-r-full"></div>
+                        }
+                    </div>
+
+                    <div class="mt-2.5 flex flex-wrap gap-1.5">
+                        @foreach (var slice in filteredByCat)
+                        {
+                            <button type="button"
+                                    @onclick="() => QuickFilterCategoryAsync(slice.CategoryId)"
+                                    class="inline-flex items-center gap-1.5 rounded-full border border-latte-300 bg-cream-25 px-2.5 py-0.5 text-[11px] font-bold text-espresso-950 transition hover:border-espresso-900">
+                                <span class="h-2 w-2 rounded-full" style="background-color: @slice.CategoryColorHex" aria-hidden="true"></span>
+                                <span>@slice.CategoryName</span>
+                                <span class="text-cocoa-500">@slice.Pct.ToString("0.#")%</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            var groupByDay = _filter.SortOrder is ExpenseSortOrder.DateDesc or ExpenseSortOrder.DateAsc;
+            var statusByCat = _categories.ToDictionary(c => c.Id, c => c.ActiveBudgetStatus);
+
+            foreach (var day in _expenses.GroupBy(e => groupByDay ? e.Date : DateOnly.MinValue))
+            {
+                <div class="ledger-group">
+                    @if (groupByDay)
+                    {
+                        <h3 class="ledger-day">
+                            <span>@day.Key.ToString("dddd, MMM d, yyyy")</span>
+                            <span class="tabular-nums text-cocoa-600">@CurrencyHelper.Format(day.Sum(e => e.Amount), _currencyCode)</span>
+                        </h3>
+                    }
+
+                    <ul>
+                        @foreach (var exp in day)
+                        {
+                            statusByCat.TryGetValue(exp.CategoryId, out var catBudget);
+
+                            <li class="ledger-row group -mx-2 rounded-xl px-2 transition-colors hover:bg-latte-100/60">
+                                <span class="sticker h-10 w-10 text-white" style="background-color: @exp.CategoryColorHex">
+                                    <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-5 w-5" />
+                                </span>
+
+                                <div class="min-w-0">
+                                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span class="truncate font-bold">@exp.Title</span>
+                                        @if (catBudget is { IsOverBudget: true })
+                                        {
+                                            <span class="chip chip-over">Category over budget</span>
+                                        }
+                                        else if (catBudget is { IsNearLimit: true })
+                                        {
+                                            <span class="chip chip-near">Category near limit</span>
+                                        }
+                                    </p>
+                                    <p class="truncate text-sm text-cocoa-500">@exp.CategoryName</p>
+                                    @if (!string.IsNullOrWhiteSpace(exp.Notes))
+                                    {
+                                        <p class="truncate text-sm text-cocoa-500">@exp.Notes</p>
+                                    }
+                                </div>
+
+                                <div class="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
+                                    <div class="text-right">
+                                        <SplitAmount Amount="exp.Amount"
+                                                     CurrencyCode="@_currencyCode"
+                                                     ShowNegativeSign="true"
+                                                     CssClass="font-bold" />
+                                        @if (!groupByDay)
+                                        {
+                                            <p class="text-sm text-cocoa-500">@exp.Date.ToString("MMM d, yyyy")</p>
+                                        }
+                                    </div>
+
+                                    <div class="inline-flex flex-wrap items-center gap-1.5">
+                                        <button type="button"
+                                                @onclick="() => OpenRepeatModal(exp)"
+                                                aria-label="Log @exp.Title again today"
+                                                title="Log again today"
+                                                class="mocha-btn-secondary mocha-btn-sm">
+                                            Repeat
+                                        </button>
+                                        <button type="button"
+                                                @onclick="() => OpenEditModal(exp)"
+                                                aria-label="Edit @exp.Title"
+                                                class="mocha-btn-secondary mocha-btn-sm">
+                                            Edit
+                                        </button>
+                                        <button type="button"
+                                                @onclick="() => _deleteTarget = exp"
+                                                aria-label="Delete @exp.Title"
+                                                class="mocha-btn-secondary mocha-btn-sm text-cherry-700">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+<ExpenseModal IsOpen="_isModalOpen"
+              UserId="_userId"
+              CurrencyCode="@_currencyCode"
+              Categories="_categories"
+              Model="_modalModel"
+              OnCancel="() => _isModalOpen = false"
+              OnSaved="HandleExpenseSavedAsync"
+              OnDeleted="HandleModalDeletedAsync" />
+
+@if (_deleteTarget is not null)
+{
+    <div class="mocha-modal-backdrop" @onclick="() => _deleteTarget = null">
+        <div class="mocha-modal-panel max-w-md p-6"
+             role="alertdialog" aria-modal="true" aria-labelledby="delete-expense-title"
+             @onclick:stopPropagation="true"
+             @onkeydown="HandleDeleteKeyDown">
+            <h2 id="delete-expense-title" class="panel-title">Delete this expense?</h2>
+            <p class="mt-3 text-cocoa-600">
+                <strong class="text-espresso-950">@_deleteTarget.Title</strong>
+                (@CurrencyHelper.Format(_deleteTarget.Amount, _currencyCode) on @_deleteTarget.Date.ToString("MMM d, yyyy"))
+                will be removed. This can't be undone.
+            </p>
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button type="button" @onclick="() => _deleteTarget = null" class="mocha-btn-secondary">Cancel</button>
+                <button type="button" @onclick="ConfirmDeleteAsync" disabled="@_isDeleting" class="mocha-btn-danger">
+                    @(_isDeleting ? "Deleting..." : "Delete expense")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "categoryId")]
+    public int? QueryCategoryId { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "search")]
+    public string? QuerySearch { get; set; }
+
+    private int _userId;
+    private string _currencyCode = "USD";
+    private bool _isLoading = true;
+    private bool _isDeleting;
+
+    private IReadOnlyList<CategoryListItem> _categories = [];
+    private IReadOnlyList<ExpenseListItem> _expenses = [];
+    private ExpenseFilter _filter = new() { DatePreset = DateFilterPreset.ThisMonth };
+    private string _selectedCategoryIdString = string.Empty;
+
+    private bool _isModalOpen;
+    private ExpenseInput _modalModel = new();
+    private ExpenseListItem? _deleteTarget;
+    private string? _toastMessage;
+    private bool _toastIsWarning;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+
+        var authState = await AuthStateTask;
+        var id = UserSessionHelper.GetUserId(authState.User);
+        if (!id.HasValue)
+        {
+            return;
+        }
+
+        _userId = id.Value;
+        var user = await AuthService.GetUserByIdAsync(_userId);
+        _currencyCode = user?.CurrencyCode ?? UserSessionHelper.GetCurrencyCode(authState.User);
+
+        _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+        var parsedQuery = QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query);
+
+        var queryCatId = QueryCategoryId;
+        if (!queryCatId.HasValue && parsedQuery.TryGetValue("categoryId", out var catVal) && int.TryParse(catVal.ToString(), out var parsedCatId))
+        {
+            queryCatId = parsedCatId;
+        }
+        if (queryCatId.HasValue && _categories.Any(c => c.Id == queryCatId.Value))
+        {
+            _filter.CategoryId = queryCatId.Value;
+            _selectedCategoryIdString = queryCatId.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        var querySearch = QuerySearch;
+        if (string.IsNullOrWhiteSpace(querySearch) && parsedQuery.TryGetValue("search", out var searchVal))
+        {
+            querySearch = searchVal.ToString();
+        }
+        if (!string.IsNullOrWhiteSpace(querySearch))
+        {
+            _filter.Search = querySearch.Trim();
+            _filter.DatePreset = DateFilterPreset.AllTime;
+        }
+
+        await LoadExpensesAsync();
+    }
+
+    private async Task LoadExpensesAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _expenses = await ExpenseService.GetExpensesAsync(_userId, _filter);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task OnCategoryFilterChangedAsync()
+    {
+        _filter.CategoryId = int.TryParse(_selectedCategoryIdString, out var catId) ? catId : null;
+        await LoadExpensesAsync();
+    }
+
+    private async Task QuickFilterCategoryAsync(int categoryId)
+    {
+        _filter.CategoryId = categoryId;
+        _selectedCategoryIdString = categoryId.ToString(CultureInfo.InvariantCulture);
+        await LoadExpensesAsync();
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _filter = new ExpenseFilter { DatePreset = DateFilterPreset.AllTime };
+        _selectedCategoryIdString = string.Empty;
+        await LoadExpensesAsync();
+    }
+
+    private void OpenAddModal()
+    {
+        var defaultCategory = _filter.CategoryId ?? (_categories.Count > 0 ? _categories[0].Id : 0);
+        _modalModel = new ExpenseInput
+        {
+            CategoryId = defaultCategory,
+            Date = DateOnly.FromDateTime(DateTime.Today)
+        };
+        _isModalOpen = true;
+    }
+
+    private void OpenEditModal(ExpenseListItem item)
+    {
+        _modalModel = new ExpenseInput
+        {
+            Id = item.Id,
+            Title = item.Title,
+            Amount = item.Amount,
+            CategoryId = item.CategoryId,
+            Date = item.Date,
+            Notes = item.Notes
+        };
+        _isModalOpen = true;
+    }
+
+    private void OpenRepeatModal(ExpenseListItem item)
+    {
+        _modalModel = new ExpenseInput
+        {
+            Title = item.Title,
+            Amount = item.Amount,
+            CategoryId = item.CategoryId,
+            Date = DateOnly.FromDateTime(DateTime.Today),
+            Notes = item.Notes
+        };
+        _isModalOpen = true;
+    }
+
+    private async Task HandleModalDeletedAsync()
+    {
+        _isModalOpen = false;
+        _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+        await LoadExpensesAsync();
+        _toastIsWarning = false;
+        _toastMessage = "Expense deleted.";
+    }
+
+    private async Task HandleExpenseSavedAsync(SaveExpenseResult result)
+    {
+        _isModalOpen = false;
+        _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+        await LoadExpensesAsync();
+
+        if (result.UpdatedBudgetStatus is { IsOverBudget: true } over)
+        {
+            _toastIsWarning = true;
+            _toastMessage = $"{over.CategoryName} is now {CurrencyHelper.Format(over.OverAmount, _currencyCode)} over its {over.Period.ToString().ToLowerInvariant()} budget of {CurrencyHelper.Format(over.Limit!.Value, _currencyCode)}.";
+        }
+        else
+        {
+            _toastIsWarning = false;
+            _toastMessage = "Expense saved.";
+        }
+    }
+
+    private void HandleDeleteKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_isDeleting)
+        {
+            _deleteTarget = null;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null)
+        {
+            return;
+        }
+
+        _isDeleting = true;
+        try
+        {
+            var res = await ExpenseService.DeleteExpenseAsync(_userId, _deleteTarget.Id);
+            _deleteTarget = null;
+            if (res.Success)
+            {
+                await LoadExpensesAsync();
+                _toastIsWarning = false;
+                _toastMessage = "Expense deleted.";
+            }
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private string BuildExportUrl()
+    {
+        var query = new List<string>
+        {
+            $"preset={(int)_filter.DatePreset}",
+            $"sort={(int)_filter.SortOrder}"
+        };
+
+        if (!string.IsNullOrWhiteSpace(_filter.Search))
+        {
+            query.Add($"search={Uri.EscapeDataString(_filter.Search)}");
+        }
+        if (_filter.CategoryId.HasValue)
+        {
+            query.Add($"categoryId={_filter.CategoryId.Value}");
+        }
+        if (_filter.DatePreset == DateFilterPreset.Custom)
+        {
+            if (_filter.StartDate.HasValue)
+            {
+                query.Add($"startDate={_filter.StartDate.Value:yyyy-MM-dd}");
+            }
+            if (_filter.EndDate.HasValue)
+            {
+                query.Add($"endDate={_filter.EndDate.Value:yyyy-MM-dd}");
+            }
+        }
+
+        return $"/api/expenses/export?{string.Join('&', query)}";
+    }
+}

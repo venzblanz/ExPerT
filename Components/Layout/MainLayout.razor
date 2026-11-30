@@ -1,0 +1,21 @@
+@inherits LayoutComponentBase
+
+<a href="#main" class="skip-link">Skip to content</a>
+
+<CoffeeParticles />
+
+<div class="relative z-[1] flex min-h-screen flex-col text-espresso-950">
+    <NavMenu />
+
+    <main id="main" class="w-full flex-1 pb-24 pt-5 md:pb-12 md:pl-20 lg:pl-60">
+        <div class="mx-auto max-w-[1240px] px-4 sm:px-7">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet class="notice notice-warn fixed bottom-20 right-4 z-50 hidden shadow-lg md:bottom-4">
+    <span>Something went wrong on this page.</span>
+    <a href="." class="text-link">Reload</a>
+    <span class="dismiss cursor-pointer font-bold" role="button" aria-label="Dismiss">✕</span>
+</div>

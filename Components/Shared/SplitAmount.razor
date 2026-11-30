@@ -1,0 +1,24 @@
+@using System.Globalization
+
+@{
+    var abs = Math.Abs(Amount);
+    var symbol = CurrencyHelper.GetSymbol(CurrencyCode);
+    var hasDecimals = !string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
+    var rounded = Math.Round(abs, hasDecimals ? 2 : 0, MidpointRounding.AwayFromZero);
+    var wholePart = Math.Truncate(rounded).ToString("N0", CultureInfo.InvariantCulture);
+    var fractionPart = hasDecimals
+        ? $".{(int)Math.Round((rounded - Math.Truncate(rounded)) * 100m):00}"
+        : string.Empty;
+    var signPrefix = Amount < 0 || ShowNegativeSign ? "-" : string.Empty;
+}
+
+<span class="@CssClass tabular-nums"><span>@signPrefix@symbol@wholePart</span>@if (!string.IsNullOrEmpty(fractionPart)){<span class="@DecimalCssClass">@fractionPart</span>}</span>
+
+@code {
+    [Parameter] public decimal Amount { get; set; }
+    [Parameter] public string CurrencyCode { get; set; } = "USD";
+    [Parameter] public bool ShowNegativeSign { get; set; }
+    [Parameter] public string CssClass { get; set; } = string.Empty;
+    // Cents are quieter than whole units, but stay readable (70% keeps contrast above 4.5:1)
+    [Parameter] public string DecimalCssClass { get; set; } = "opacity-70";
+}

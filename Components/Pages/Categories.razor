@@ -1,0 +1,541 @@
+@page "/categories"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@inject CategoryService CategoryService
+@inject AuthService AuthService
+
+<PageTitle>Categories and budgets | ExPerT</PageTitle>
+
+<div class="space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <h1 class="page-title">Categories and budgets</h1>
+        <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <button type="button" @onclick="() => _isWizardOpen = true" class="mocha-btn-secondary">
+                Setup Wizard
+            </button>
+            <button type="button" @onclick="OpenCreateModal" class="mocha-btn-primary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                New category
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_toastMessage))
+    {
+        <div class="notice notice-ok" role="status">
+            <span>@_toastMessage</span>
+            <button type="button" @onclick="() => _toastMessage = null" class="text-link text-sm">Dismiss</button>
+        </div>
+    }
+
+    @{
+        var weeklyCount = _categories.Count(c => c.BudgetPeriod == BudgetPeriod.Weekly);
+        var monthlyCount = _categories.Count(c => c.BudgetPeriod == BudgetPeriod.Monthly);
+        var overCount = _categories.Count(c => c.ActiveBudgetStatus.IsOverBudget);
+    }
+
+    <dl class="panel grid grid-cols-2 overflow-hidden lg:grid-cols-4">
+        <div class="border-b border-r border-latte-200 p-5 lg:border-b-0">
+            <dt class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Categories</dt>
+            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums text-espresso-950 sm:text-4xl">@_categories.Count</dd>
+        </div>
+        <div class="border-b border-latte-200 p-5 lg:border-b-0 lg:border-r">
+            <dt class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Monthly budgets</dt>
+            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums text-espresso-950 sm:text-4xl">@monthlyCount</dd>
+        </div>
+        <div class="border-r border-latte-200 p-5">
+            <dt class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Weekly budgets</dt>
+            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums text-espresso-950 sm:text-4xl">@weeklyCount</dd>
+        </div>
+        <div class="p-5 @(overCount > 0 ? "bg-cherry-100/55" : "")">
+            <dt class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cocoa-500">
+                <span class="h-2 w-2 rounded-full @(overCount > 0 ? "bg-cherry-600" : "bg-sage-600")" aria-hidden="true"></span>
+                Over budget
+            </dt>
+            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums sm:text-4xl @(overCount > 0 ? "text-cherry-700" : "text-sage-700")">@overCount</dd>
+        </div>
+    </dl>
+
+    @if (_isLoading)
+    {
+        <div class="panel p-8 text-center text-cocoa-600" role="status">Loading categories...</div>
+    }
+    else if (_categories.Count == 0)
+    {
+        <div class="panel p-10 text-center">
+            <h2 class="panel-title">No categories yet</h2>
+            <p class="mx-auto mt-2 max-w-md text-cocoa-600">Create categories like Groceries, Dining Out or Rent to start tracking expenses and budgets.</p>
+            <button type="button" @onclick="OpenCreateModal" class="mocha-btn-primary mt-5">Create your first category</button>
+        </div>
+    }
+    else
+    {
+        <ul class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            @foreach (var cat in _categories)
+            {
+                var status = cat.ActiveBudgetStatus;
+                var barColor = status.Level switch
+                {
+                    BudgetStatusLevel.OverBudget => "bg-cherry-600",
+                    BudgetStatusLevel.NearLimit => "bg-amber-600",
+                    _ => "bg-sage-600"
+                };
+
+                <li class="mocha-card mocha-card-interactive group flex flex-col justify-between gap-5 p-5 @(status.IsOverBudget ? "panel-over" : "")">
+                    <div>
+                        <div class="flex items-center gap-3">
+                            <span class="mocha-sticker-icon h-11 w-11 text-white" style="background-color: @cat.ColorHex">
+                                <CategoryIcon Icon="@cat.Icon" CssClass="h-5 w-5" />
+                            </span>
+                            <div class="min-w-0">
+                                <h2 class="truncate font-display text-xl font-bold leading-tight">@cat.Name</h2>
+                                <p class="text-sm text-cocoa-500">
+                                    @cat.TotalExpenseCount @(cat.TotalExpenseCount == 1 ? "expense" : "expenses"), @CurrencyHelper.Format(cat.TotalAllTimeSpent, _currencyCode) in total
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 border-t border-latte-200 pt-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-sm text-cocoa-600">@BudgetCalculator.FormatPeriodWindow(status)</span>
+                                <BudgetBadge Status="status" CurrencyCode="@_currencyCode" />
+                            </div>
+
+                            <div class="mt-3 flex items-baseline justify-between gap-2">
+                                <SplitAmount Amount="status.Spent" CurrencyCode="@_currencyCode" CssClass="font-display text-3xl" />
+                                @if (status.HasBudget)
+                                {
+                                    <span class="text-sm tabular-nums text-cocoa-600">of @CurrencyHelper.Format(status.Limit!.Value, _currencyCode)</span>
+                                }
+                                else
+                                {
+                                    <span class="text-sm text-cocoa-600">this month</span>
+                                }
+                            </div>
+
+                            @if (status.HasBudget)
+                            {
+                                var pct = Math.Min(100, status.PercentageUsed);
+                                <div class="meter mt-3">
+                                    <span class="@barColor" style="width: @pct.ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 border-t border-latte-200 pt-4">
+                        <button type="button" @onclick="() => OpenEditModal(cat)" aria-label="Edit @cat.Name" class="mocha-btn-secondary mocha-btn-sm">Edit</button>
+                        <button type="button" @onclick="() => OpenDeleteModal(cat)" aria-label="Delete @cat.Name" class="mocha-btn-secondary mocha-btn-sm text-cherry-700">Delete</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@if (_isFormOpen)
+{
+    <div class="mocha-modal-backdrop" @onclick="CloseFormModal">
+        <div class="mocha-modal-panel p-6"
+             role="dialog" aria-modal="true" aria-labelledby="category-modal-title"
+             @onclick:stopPropagation="true"
+             @onkeydown="HandleFormKeyDown">
+            <div class="flex items-start justify-between gap-4 border-b border-latte-200 pb-4">
+                <div>
+                    <h2 id="category-modal-title" class="panel-title">
+                        @(_editingCategoryId.HasValue ? "Edit category" : "New category")
+                    </h2>
+                    <p class="mt-1 text-sm text-cocoa-500">Choose a name, a color and icon, and an optional budget.</p>
+                </div>
+                <button type="button" @onclick="CloseFormModal"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cocoa-600 transition-colors hover:bg-latte-100 hover:text-espresso-950"
+                        aria-label="Close">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+
+            <EditForm Model="_formModel" OnValidSubmit="SaveCategoryAsync" class="mt-5 space-y-5">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrEmpty(_formError))
+                {
+                    <div class="notice notice-warn" role="alert">@_formError</div>
+                }
+
+                <div>
+                    <label for="category-name" class="field-label">Name</label>
+                    <InputText id="category-name" @bind-Value="_formModel.Name" class="mocha-input" placeholder="Groceries, rent, utilities" />
+                    <ValidationMessage For="() => _formModel.Name" />
+                </div>
+
+                <fieldset>
+                    <legend class="field-label">Color</legend>
+                    <div class="flex flex-wrap gap-2.5">
+                        @foreach (var swatch in CategoryCatalog.Swatches)
+                        {
+                            var selected = string.Equals(_formModel.ColorHex, swatch.Hex, StringComparison.OrdinalIgnoreCase);
+                            <button type="button"
+                                    title="@swatch.Name"
+                                    aria-label="@swatch.Name"
+                                    aria-pressed="@(selected ? "true" : "false")"
+                                    @onclick="() => _formModel.ColorHex = swatch.Hex"
+                                    class="flex h-9 w-9 items-center justify-center rounded-full transition @(selected ? "scale-105 ring-2 ring-espresso-900 ring-offset-2 ring-offset-receipt" : "hover:scale-105")"
+                                    style="background-color: @swatch.Hex">
+                                @if (selected)
+                                {
+                                    <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="m5 12 5 5L20 7" />
+                                    </svg>
+                                }
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend class="field-label">Icon</legend>
+                    <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                        @foreach (var icon in CategoryCatalog.Icons)
+                        {
+                            var selected = _formModel.Icon == icon.Key;
+                            <button type="button"
+                                    title="@icon.Label"
+                                    aria-pressed="@(selected ? "true" : "false")"
+                                    @onclick="() => _formModel.Icon = icon.Key"
+                                    class="flex flex-col items-center justify-center rounded-xl border-[1.5px] px-1 py-2 transition @(selected ? "border-espresso-950 bg-espresso-950 text-white" : "border-latte-300 bg-receipt text-cocoa-600 hover:bg-latte-100")">
+                                <CategoryIcon Icon="@icon.Key" CssClass="h-5 w-5" />
+                                <span class="mt-1 max-w-full truncate text-xs font-semibold">@icon.Label</span>
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend class="field-label">Budget</legend>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach (var period in new[] { BudgetPeriod.None, BudgetPeriod.Monthly, BudgetPeriod.Weekly })
+                        {
+                            var active = _formModel.BudgetPeriod == period;
+                            var label = period == BudgetPeriod.None ? "No limit" : period.ToString();
+                            <button type="button"
+                                    aria-pressed="@(active ? "true" : "false")"
+                                    @onclick="() => SetBudgetPeriod(period)"
+                                    class="min-h-11 rounded-xl border-[1.5px] py-2 text-sm font-bold transition @(active ? "border-espresso-950 bg-espresso-950 text-white" : "border-latte-300 bg-receipt text-cocoa-600 hover:bg-latte-100")">
+                                @label
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+
+                @if (_formModel.BudgetPeriod != BudgetPeriod.None)
+                {
+                    <div>
+                        <label for="category-limit" class="field-label">
+                            @_formModel.BudgetPeriod limit (@CurrencyHelper.GetSymbol(_currencyCode))
+                        </label>
+                        <InputNumber id="category-limit" @bind-Value="_formModel.BudgetLimit" step="0.01" class="mocha-input tabular-nums" placeholder="150.00" />
+                        <ValidationMessage For="() => _formModel.BudgetLimit" />
+                    </div>
+                }
+
+                <div class="flex items-center justify-end gap-3 border-t border-latte-200 pt-4">
+                    <button type="button" @onclick="CloseFormModal" class="mocha-btn-secondary">Cancel</button>
+                    <button type="submit" disabled="@_isSaving" class="mocha-btn-primary">
+                        @(_isSaving ? "Saving..." : (_editingCategoryId.HasValue ? "Save changes" : "Create category"))
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (_deleteTarget is not null)
+{
+    var otherCategories = _categories.Where(c => c.Id != _deleteTarget.Id).ToList();
+    <div class="mocha-modal-backdrop" @onclick="() => _deleteTarget = null">
+        <div class="mocha-modal-panel max-w-md p-6"
+             role="alertdialog" aria-modal="true" aria-labelledby="delete-category-title"
+             @onclick:stopPropagation="true"
+             @onkeydown="HandleDeleteKeyDown">
+            <h2 id="delete-category-title" class="panel-title">Delete "@_deleteTarget.Name"?</h2>
+
+            @if (_deleteTarget.TotalExpenseCount == 0)
+            {
+                <p class="mt-3 text-cocoa-600">This category has no expenses, so it can be removed safely.</p>
+            }
+            else
+            {
+                <p class="mt-3 text-cocoa-600">
+                    This category has <strong class="text-espresso-950">@_deleteTarget.TotalExpenseCount</strong>
+                    @(_deleteTarget.TotalExpenseCount == 1 ? "expense" : "expenses") totaling
+                    <strong class="tabular-nums text-espresso-950">@CurrencyHelper.Format(_deleteTarget.TotalAllTimeSpent, _currencyCode)</strong>.
+                    What should happen to them?
+                </p>
+
+                <fieldset class="mt-4 space-y-3">
+                    <legend class="sr-only">What to do with the expenses</legend>
+                    @if (otherCategories.Count > 0)
+                    {
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-latte-300 bg-receipt p-3.5 has-[:checked]:border-espresso-900">
+                            <input type="radio" name="deleteMode" checked="@_reassignOnDelete" @onchange="() => _reassignOnDelete = true" class="mt-1 accent-mocha-700" />
+                            <div class="flex-1">
+                                <span class="font-bold text-espresso-950">Move them to another category</span>
+                                @if (_reassignOnDelete)
+                                {
+                                    <select @bind="_reassignTargetId" aria-label="Category to move expenses to" class="mocha-input mt-2">
+                                        @foreach (var other in otherCategories)
+                                        {
+                                            <option value="@other.Id">@other.Name</option>
+                                        }
+                                    </select>
+                                }
+                            </div>
+                        </label>
+                    }
+
+                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-cherry-600/30 bg-cherry-100/60 p-3.5 has-[:checked]:border-cherry-700">
+                        <input type="radio" name="deleteMode" checked="@(!_reassignOnDelete)" @onchange="() => _reassignOnDelete = false" class="mt-1 accent-cherry-600" />
+                        <div>
+                            <span class="font-bold text-cherry-700">Delete them along with the category</span>
+                            <p class="mt-0.5 text-sm text-cherry-700">This permanently deletes @_deleteTarget.TotalExpenseCount @(_deleteTarget.TotalExpenseCount == 1 ? "expense" : "expenses").</p>
+                        </div>
+                    </label>
+                </fieldset>
+            }
+
+            @if (!string.IsNullOrEmpty(_deleteError))
+            {
+                <p class="validation-message mt-3" role="alert">@_deleteError</p>
+            }
+
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button type="button" @onclick="() => _deleteTarget = null" class="mocha-btn-secondary">Cancel</button>
+                <button type="button" @onclick="ConfirmDeleteCategoryAsync" disabled="@_isDeleting" class="mocha-btn-danger">
+                    @(_isDeleting ? "Deleting..." : "Delete category")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<OnboardingModal IsOpen="_isWizardOpen"
+                 UserId="_userId"
+                 FullName="@_fullName"
+                 CurrencyCode="@_currencyCode"
+                 ExistingCategories="_categories"
+                 OnCompleted="HandleWizardCompletedAsync"
+                 OnDismiss="() => _isWizardOpen = false" />
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private int _userId;
+    private string _fullName = "Friend";
+    private string _currencyCode = "USD";
+    private bool _isLoading = true;
+    private bool _isWizardOpen;
+    private IReadOnlyList<CategoryListItem> _categories = [];
+
+    private bool _isFormOpen;
+    private bool _isSaving;
+    private int? _editingCategoryId;
+    private CategoryInput _formModel = new();
+    private string? _formError;
+
+    private CategoryListItem? _deleteTarget;
+    private bool _reassignOnDelete;
+    private int _reassignTargetId;
+    private bool _isDeleting;
+    private string? _deleteError;
+    private string? _toastMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+
+        var authState = await AuthStateTask;
+        var id = UserSessionHelper.GetUserId(authState.User);
+        if (!id.HasValue)
+        {
+            return;
+        }
+
+        _userId = id.Value;
+        var user = await AuthService.GetUserByIdAsync(_userId);
+        _fullName = user?.FullName ?? UserSessionHelper.GetFullName(authState.User);
+        _currencyCode = user?.CurrencyCode ?? UserSessionHelper.GetCurrencyCode(authState.User);
+
+        await LoadCategoriesAsync();
+    }
+
+    private async Task HandleWizardCompletedAsync(string updatedCurrencyCode)
+    {
+        _isWizardOpen = false;
+        _currencyCode = updatedCurrencyCode;
+        await LoadCategoriesAsync();
+        _toastMessage = "Categories and budgets updated.";
+    }
+
+    private async Task LoadCategoriesAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OpenCreateModal()
+    {
+        _editingCategoryId = null;
+        _formError = null;
+        _formModel = new CategoryInput
+        {
+            ColorHex = CategoryCatalog.Swatches[0].Hex,
+            Icon = "tag",
+            BudgetPeriod = BudgetPeriod.Monthly,
+            BudgetLimit = 100m
+        };
+        _isFormOpen = true;
+    }
+
+    private void OpenEditModal(CategoryListItem item)
+    {
+        _editingCategoryId = item.Id;
+        _formError = null;
+        _formModel = new CategoryInput
+        {
+            Name = item.Name,
+            ColorHex = item.ColorHex,
+            Icon = item.Icon,
+            BudgetPeriod = item.BudgetPeriod,
+            BudgetLimit = item.BudgetLimit
+        };
+        _isFormOpen = true;
+    }
+
+    private void CloseFormModal()
+    {
+        if (!_isSaving)
+        {
+            _isFormOpen = false;
+        }
+    }
+
+    private void HandleFormKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CloseFormModal();
+        }
+    }
+
+    private void HandleDeleteKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_isDeleting)
+        {
+            _deleteTarget = null;
+        }
+    }
+
+    private void SetBudgetPeriod(BudgetPeriod period)
+    {
+        _formModel.BudgetPeriod = period;
+        if (period == BudgetPeriod.None)
+        {
+            _formModel.BudgetLimit = null;
+        }
+        else if (_formModel.BudgetLimit is null or <= 0)
+        {
+            _formModel.BudgetLimit = period == BudgetPeriod.Weekly ? 50m : 200m;
+        }
+    }
+
+    private async Task SaveCategoryAsync()
+    {
+        if (_formModel.BudgetPeriod != BudgetPeriod.None && (_formModel.BudgetLimit is null || _formModel.BudgetLimit <= 0))
+        {
+            _formError = "Please enter a budget limit greater than zero.";
+            return;
+        }
+
+        _isSaving = true;
+        _formError = null;
+        try
+        {
+            var result = _editingCategoryId.HasValue
+                ? await CategoryService.UpdateCategoryAsync(_userId, _editingCategoryId.Value, _formModel)
+                : await CategoryService.CreateCategoryAsync(_userId, _formModel);
+
+            if (!result.Success)
+            {
+                _formError = result.ErrorMessage ?? "Could not save category.";
+                return;
+            }
+
+            _isFormOpen = false;
+            await LoadCategoriesAsync();
+            _toastMessage = _editingCategoryId.HasValue ? "Category updated." : "Category created.";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void OpenDeleteModal(CategoryListItem item)
+    {
+        _deleteTarget = item;
+        _deleteError = null;
+        var firstOther = _categories.FirstOrDefault(c => c.Id != item.Id);
+        _reassignOnDelete = firstOther is not null;
+        _reassignTargetId = firstOther?.Id ?? 0;
+    }
+
+    private async Task ConfirmDeleteCategoryAsync()
+    {
+        if (_deleteTarget is null)
+        {
+            return;
+        }
+
+        _isDeleting = true;
+        _deleteError = null;
+        try
+        {
+            int? targetId = (_deleteTarget.TotalExpenseCount > 0 && _reassignOnDelete && _reassignTargetId > 0)
+                ? _reassignTargetId
+                : null;
+
+            var result = await CategoryService.DeleteCategoryAsync(_userId, _deleteTarget.Id, targetId);
+            if (!result.Success)
+            {
+                _deleteError = result.ErrorMessage ?? "Could not delete category.";
+                return;
+            }
+
+            _deleteTarget = null;
+            await LoadCategoriesAsync();
+            _toastMessage = "Category deleted.";
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}

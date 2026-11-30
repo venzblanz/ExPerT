@@ -1,0 +1,251 @@
+@page "/account"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@inject AuthService AuthService
+@inject ExpenseService ExpenseService
+@inject NavigationManager Navigation
+
+<PageTitle>Account and preferences | ExPerT</PageTitle>
+
+<div class="max-w-4xl space-y-6">
+    <h1 class="page-title">Account and preferences</h1>
+
+    <section class="mocha-card grid gap-6 p-6 sm:p-7 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10" aria-labelledby="profile-heading">
+        <div>
+            <h2 id="profile-heading" class="panel-title">Profile</h2>
+            <p class="mt-2 text-sm text-cocoa-600">Signed in as <span class="font-bold text-espresso-950 break-all">@_email</span>.</p>
+        </div>
+
+        <div>
+            @if (!string.IsNullOrEmpty(_profileMessage))
+            {
+                <div class="notice @(_profileIsError ? "notice-warn" : "notice-ok") mb-4" role="status">@_profileMessage</div>
+            }
+
+            <EditForm Model="_profileModel" OnValidSubmit="SaveProfileAsync" class="space-y-4">
+                <DataAnnotationsValidator />
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="profile-name" class="field-label">Full name</label>
+                        <InputText id="profile-name" @bind-Value="_profileModel.FullName" class="mocha-input" />
+                        <ValidationMessage For="() => _profileModel.FullName" />
+                    </div>
+
+                    <div>
+                        <label for="profile-currency" class="field-label">Currency</label>
+                        <InputSelect id="profile-currency" @bind-Value="_profileModel.CurrencyCode" class="mocha-input">
+                            @foreach (var opt in CurrencyHelper.Options)
+                            {
+                                <option value="@opt.Code">@opt.Label</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <button type="submit" disabled="@_savingProfile" class="mocha-btn-primary">
+                    @(_savingProfile ? "Saving..." : "Save profile")
+                </button>
+            </EditForm>
+        </div>
+    </section>
+
+    <section class="mocha-card grid gap-6 p-6 sm:p-7 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10" aria-labelledby="password-heading">
+        <div>
+            <h2 id="password-heading" class="panel-title">Password</h2>
+            <p class="mt-2 text-sm text-cocoa-600">Use at least 6 characters.</p>
+        </div>
+
+        <div>
+            @if (!string.IsNullOrEmpty(_passwordMessage))
+            {
+                <div class="notice @(_passwordIsError ? "notice-warn" : "notice-ok") mb-4" role="status">@_passwordMessage</div>
+            }
+
+            <EditForm Model="_passwordModel" OnValidSubmit="SavePasswordAsync" class="space-y-4">
+                <DataAnnotationsValidator />
+
+                <div>
+                    <label for="password-current" class="field-label">Current password</label>
+                    <InputText id="password-current" @bind-Value="_passwordModel.CurrentPassword" type="password" autocomplete="current-password" class="mocha-input" />
+                    <ValidationMessage For="() => _passwordModel.CurrentPassword" />
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="password-new" class="field-label">New password</label>
+                        <InputText id="password-new" @bind-Value="_passwordModel.NewPassword" type="password" autocomplete="new-password" class="mocha-input" />
+                        <ValidationMessage For="() => _passwordModel.NewPassword" />
+                    </div>
+
+                    <div>
+                        <label for="password-confirm" class="field-label">Confirm new password</label>
+                        <InputText id="password-confirm" @bind-Value="_passwordModel.ConfirmNewPassword" type="password" autocomplete="new-password" class="mocha-input" />
+                        <ValidationMessage For="() => _passwordModel.ConfirmNewPassword" />
+                    </div>
+                </div>
+
+                <button type="submit" disabled="@_savingPassword" class="mocha-btn-secondary">
+                    @(_savingPassword ? "Updating..." : "Update password")
+                </button>
+            </EditForm>
+        </div>
+    </section>
+
+    <section class="mocha-card grid gap-6 p-6 sm:p-7 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10" aria-labelledby="sample-heading">
+        <div>
+            <h2 id="sample-heading" class="panel-title">Sample data</h2>
+        </div>
+
+        <div>
+            <p class="max-w-prose text-sm text-cocoa-600">
+                Want to see the charts and over-budget warnings with real-looking numbers? Add a batch of sample expenses. You can delete them from the Expenses page.
+            </p>
+            <button type="button" @onclick="AddSampleDataAsync" disabled="@_seedingSample" class="mocha-btn-secondary mt-4">
+                @(_seedingSample ? "Adding..." : "Add sample expenses")
+            </button>
+        </div>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private int _userId;
+    private string _email = string.Empty;
+
+    private ProfileInput _profileModel = new();
+    private bool _savingProfile;
+    private string? _profileMessage;
+    private bool _profileIsError;
+
+    private PasswordInput _passwordModel = new();
+    private bool _savingPassword;
+    private string? _passwordMessage;
+    private bool _passwordIsError;
+
+    private bool _seedingSample;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Navigation.Uri.Contains("saved=true", StringComparison.OrdinalIgnoreCase))
+        {
+            _profileIsError = false;
+            _profileMessage = "Profile and currency updated.";
+        }
+
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+
+        var authState = await AuthStateTask;
+        var id = UserSessionHelper.GetUserId(authState.User);
+        if (!id.HasValue)
+        {
+            return;
+        }
+
+        _userId = id.Value;
+        var user = await AuthService.GetUserByIdAsync(_userId);
+        if (user is not null)
+        {
+            _email = user.Email;
+            _profileModel = new ProfileInput
+            {
+                FullName = user.FullName,
+                CurrencyCode = user.CurrencyCode
+            };
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        _savingProfile = true;
+        _profileMessage = null;
+        try
+        {
+            var res = await AuthService.UpdateProfileAsync(_userId, _profileModel.FullName, _profileModel.CurrencyCode);
+            if (!res.Success)
+            {
+                _profileIsError = true;
+                _profileMessage = res.ErrorMessage;
+                return;
+            }
+
+            _profileIsError = false;
+            _profileMessage = "Profile and currency updated.";
+            // Reload so the header shows the new display name, keeping the confirmation banner
+            Navigation.NavigateTo("/account?saved=true", forceLoad: true);
+        }
+        finally
+        {
+            _savingProfile = false;
+        }
+    }
+
+    private async Task SavePasswordAsync()
+    {
+        _savingPassword = true;
+        _passwordMessage = null;
+        try
+        {
+            var res = await AuthService.ChangePasswordAsync(_userId, _passwordModel.CurrentPassword, _passwordModel.NewPassword);
+            if (!res.Success)
+            {
+                _passwordIsError = true;
+                _passwordMessage = res.ErrorMessage;
+                return;
+            }
+
+            _passwordIsError = false;
+            _passwordMessage = "Password changed.";
+            _passwordModel = new PasswordInput();
+        }
+        finally
+        {
+            _savingPassword = false;
+        }
+    }
+
+    private async Task AddSampleDataAsync()
+    {
+        _seedingSample = true;
+        try
+        {
+            await ExpenseService.LoadSampleExpensesAsync(_userId);
+            _profileIsError = false;
+            _profileMessage = "Sample expenses added. Open the dashboard to see the totals and alerts.";
+        }
+        finally
+        {
+            _seedingSample = false;
+        }
+    }
+
+    public sealed class ProfileInput
+    {
+        [Required(ErrorMessage = "Full name is required.")]
+        [StringLength(80, MinimumLength = 2)]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required]
+        public string CurrencyCode { get; set; } = "USD";
+    }
+
+    public sealed class PasswordInput
+    {
+        [Required(ErrorMessage = "Current password is required.")]
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "New password is required.")]
+        [StringLength(100, MinimumLength = 6, ErrorMessage = "Minimum 6 characters.")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirm your new password.")]
+        [Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
+        public string ConfirmNewPassword { get; set; } = string.Empty;
+    }
+}
