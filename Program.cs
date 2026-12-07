@@ -51,6 +51,8 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ExpenseService>();
+builder.Services.AddScoped<CalendarEventService>();
+builder.Services.AddScoped<FeedbackService>();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

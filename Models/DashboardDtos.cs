@@ -186,13 +186,13 @@ public static class CurrencyHelper
 {
     public static readonly IReadOnlyList<CurrencyOption> Options =
     [
-        new("USD", "$", "USD ($) — US Dollar"),
-        new("PHP", "₱", "PHP (₱) — Philippine Peso"),
-        new("EUR", "€", "EUR (€) — Euro"),
-        new("GBP", "£", "GBP (£) — British Pound"),
-        new("JPY", "¥", "JPY (¥) — Japanese Yen"),
-        new("CAD", "C$", "CAD (C$) — Canadian Dollar"),
-        new("AUD", "A$", "AUD (A$) — Australian Dollar")
+        new("USD", "$", "USD ($) - US Dollar"),
+        new("PHP", "₱", "PHP (₱) - Philippine Peso"),
+        new("EUR", "€", "EUR (€) - Euro"),
+        new("GBP", "£", "GBP (£) - British Pound"),
+        new("JPY", "¥", "JPY (¥) - Japanese Yen"),
+        new("CAD", "C$", "CAD (C$) - Canadian Dollar"),
+        new("AUD", "A$", "AUD (A$) - Australian Dollar")
     ];
 
     public static string GetSymbol(string? currencyCode)

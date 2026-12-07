@@ -541,7 +541,11 @@ public sealed class SupabaseSyncService
         client.Timeout = TimeSpan.FromSeconds(8);
         client.DefaultRequestHeaders.Clear();
         client.DefaultRequestHeaders.Add("apikey", _options.ApiKey);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
+        // Only legacy JWT keys belong in Authorization: Bearer; new sb_secret_/sb_publishable_ keys use apikey only.
+        if (!_options.ApiKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
+        }
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
     }

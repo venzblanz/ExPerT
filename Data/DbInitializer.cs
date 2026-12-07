@@ -93,6 +93,37 @@ public static class DbInitializer
         await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_Categories_SyncState\" ON \"Categories\" (\"SyncState\");");
         await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Expenses_SyncId\" ON \"Expenses\" (\"SyncId\");");
         await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_Expenses_SyncState\" ON \"Expenses\" (\"SyncState\");");
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "CalendarEvents" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CalendarEvents" PRIMARY KEY AUTOINCREMENT,
+                "UserId" INTEGER NOT NULL,
+                "Title" TEXT NOT NULL,
+                "EventDate" TEXT NOT NULL,
+                "EventType" TEXT NOT NULL DEFAULT 'Bill',
+                "Amount" TEXT NULL,
+                "CategoryId" INTEGER NULL,
+                "Notes" TEXT NULL,
+                "IsCompleted" INTEGER NOT NULL DEFAULT 0,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_CalendarEvents_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE,
+                CONSTRAINT "FK_CalendarEvents_Categories_CategoryId" FOREIGN KEY ("CategoryId") REFERENCES "Categories" ("Id") ON DELETE SET NULL
+            );
+            """);
+        await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_CalendarEvents_UserId_EventDate\" ON \"CalendarEvents\" (\"UserId\", \"EventDate\");");
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "UserFeedbacks" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_UserFeedbacks" PRIMARY KEY AUTOINCREMENT,
+                "UserId" INTEGER NOT NULL,
+                "Rating" INTEGER NOT NULL,
+                "Topic" TEXT NOT NULL DEFAULT 'Overall',
+                "Comment" TEXT NULL,
+                "CreatedAtUtc" TEXT NOT NULL,
+                CONSTRAINT "FK_UserFeedbacks_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
+            );
+            """);
+        await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_UserFeedbacks_UserId_CreatedAtUtc\" ON \"UserFeedbacks\" (\"UserId\", \"CreatedAtUtc\");");
     }
 
     private static async Task ExecuteNonQueryAsync(AppDbContext db, string sql)
