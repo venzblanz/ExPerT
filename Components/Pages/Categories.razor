@@ -42,24 +42,24 @@
     }
 
     <dl class="app-card grid grid-cols-2 overflow-hidden lg:grid-cols-4" data-reveal style="--reveal-delay: 50ms">
-        <div class="border-b border-r border-mocha-900/10 p-5 lg:border-b-0">
+        <div class="border-b border-r border-mocha-900/10 p-4 sm:p-5 lg:border-b-0">
             <dt class="section-label">Categories</dt>
-            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink-900 sm:text-4xl">@_categories.Count</dd>
+            <dd class="mt-1 font-display text-2xl font-extrabold tabular-nums text-ink-900 sm:mt-1.5 sm:text-4xl">@_categories.Count</dd>
         </div>
-        <div class="border-b border-mocha-900/10 p-5 lg:border-b-0 lg:border-r">
+        <div class="border-b border-mocha-900/10 p-4 sm:p-5 lg:border-b-0 lg:border-r">
             <dt class="section-label">Monthly budgets</dt>
-            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink-900 sm:text-4xl">@monthlyCount</dd>
+            <dd class="mt-1 font-display text-2xl font-extrabold tabular-nums text-ink-900 sm:mt-1.5 sm:text-4xl">@monthlyCount</dd>
         </div>
-        <div class="border-r border-mocha-900/10 p-5">
+        <div class="border-r border-mocha-900/10 p-4 sm:p-5">
             <dt class="section-label">Weekly budgets</dt>
-            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink-900 sm:text-4xl">@weeklyCount</dd>
+            <dd class="mt-1 font-display text-2xl font-extrabold tabular-nums text-ink-900 sm:mt-1.5 sm:text-4xl">@weeklyCount</dd>
         </div>
-        <div class="p-5 @(overCount > 0 ? "bg-red-500/10" : "")">
+        <div class="p-4 sm:p-5 @(overCount > 0 ? "bg-red-500/10" : "")">
             <dt class="section-label flex items-center gap-1.5">
                 <span class="h-2 w-2 rounded-full @(overCount > 0 ? "bg-[#B43C32]" : "bg-[#2F6F4E]")" aria-hidden="true"></span>
                 Over budget
             </dt>
-            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums sm:text-4xl @(overCount > 0 ? "text-bad-600" : "text-ok-600")">@overCount</dd>
+            <dd class="mt-1 font-display text-2xl font-extrabold tabular-nums sm:mt-1.5 sm:text-4xl @(overCount > 0 ? "text-bad-600" : "text-ok-600")">@overCount</dd>
         </div>
     </dl>
 
@@ -112,7 +112,7 @@
                             </div>
 
                             <div class="mt-3 flex items-baseline justify-between gap-2">
-                                <SplitAmount Amount="status.Spent" CurrencyCode="@_currencyCode" CssClass="font-display text-3xl font-extrabold text-ink-900" DecimalCssClass="text-ink-500 font-semibold" />
+                                <SplitAmount Amount="status.Spent" CurrencyCode="@_currencyCode" CssClass="font-display text-2xl font-extrabold text-ink-900 sm:text-3xl" DecimalCssClass="text-ink-500 font-semibold" />
                                 @if (status.HasBudget)
                                 {
                                     <span class="text-xs font-semibold tabular-nums text-ink-500">of @CurrencyHelper.Format(status.Limit!.Value, _currencyCode)</span>

@@ -11,7 +11,7 @@
 <div class="flex min-h-screen flex-col text-ink-900">
     <NavMenu />
 
-    <main id="main" class="w-full flex-1 pb-24 pt-[88px] md:pb-12 md:pt-[92px]">
+    <main id="main" class="w-full flex-1 pb-24 pt-[76px] md:pb-12 md:pt-[92px]">
         <div class="mx-auto max-w-[1400px] px-4 sm:px-8">
             @Body
 
@@ -19,13 +19,15 @@
             {
                 <footer class="dash-footer">
                     <div class="footer-left">
-                        <span>© @DateTime.Today.Year</span>
-                        <span class="footer-brand">expert</span>
-                        <span class="footer-version">v1.0.0</span>
+                        <div class="footer-meta-row">
+                            <span>© @DateTime.Today.Year</span>
+                            <span class="footer-brand">expert</span>
+                            <span class="footer-version">v1.0.0</span>
+                            <span class="footer-github-link">
+                                <a href="https://github.com/venzblanz" target="_blank" rel="noopener noreferrer">venzblanz</a>
+                            </span>
+                        </div>
                         <span class="footer-copy">Track every expense, bill, and budget. Made to be discovered</span>
-                        <span class="footer-github-link">
-                            <a href="https://github.com/venzblanz" target="_blank" rel="noopener noreferrer">venzblanz</a>
-                        </span>
                     </div>
                     <nav class="footer-links" aria-label="Footer navigation">
                         <a href="">Dashboard</a>

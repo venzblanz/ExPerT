@@ -72,29 +72,29 @@
         </div>
     }
 
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div class="app-card p-5" data-reveal style="--reveal-delay: 0ms">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div class="app-card p-3.5 sm:p-5" data-reveal style="--reveal-delay: 0ms">
             <p class="section-label">Scheduled this month</p>
-            <p class="mt-1.5 font-display text-2xl font-extrabold tabular-nums text-ink-900">@monthEvents.Count</p>
+            <p class="mt-1.5 font-display text-xl font-extrabold tabular-nums text-ink-900 sm:text-2xl">@monthEvents.Count</p>
             <p class="mt-0.5 text-xs text-ink-500">@completedCount completed</p>
         </div>
-        <div class="app-card p-5" data-reveal style="--reveal-delay: 60ms">
+        <div class="app-card p-3.5 sm:p-5" data-reveal style="--reveal-delay: 60ms">
             <p class="section-label">Planned amounts</p>
             <div class="mt-1.5">
-                <SplitAmount Amount="plannedTotal" CurrencyCode="@_currencyCode" CssClass="font-display text-2xl font-extrabold text-ink-900" DecimalCssClass="text-ink-500 font-semibold" />
+                <SplitAmount Amount="plannedTotal" CurrencyCode="@_currencyCode" CssClass="font-display text-xl font-extrabold text-ink-900 sm:text-2xl" DecimalCssClass="text-ink-500 font-semibold" />
             </div>
             <p class="mt-0.5 text-xs text-ink-500">Remaining events</p>
         </div>
-        <div class="app-card p-5" data-reveal style="--reveal-delay: 120ms">
+        <div class="app-card p-3.5 sm:p-5" data-reveal style="--reveal-delay: 120ms">
             <p class="section-label">Logged expenses</p>
             <div class="mt-1.5">
-                <SplitAmount Amount="loggedMonthTotal" CurrencyCode="@_currencyCode" CssClass="font-display text-2xl font-extrabold text-ink-900" DecimalCssClass="text-ink-500 font-semibold" />
+                <SplitAmount Amount="loggedMonthTotal" CurrencyCode="@_currencyCode" CssClass="font-display text-xl font-extrabold text-ink-900 sm:text-2xl" DecimalCssClass="text-ink-500 font-semibold" />
             </div>
             <p class="mt-0.5 text-xs text-ink-500">Spent in @monthStart.ToString("MMM", CultureInfo.InvariantCulture)</p>
         </div>
-        <div class="app-card p-5" data-reveal style="--reveal-delay: 180ms">
+        <div class="app-card p-3.5 sm:p-5" data-reveal style="--reveal-delay: 180ms">
             <p class="section-label">Selected day</p>
-            <p class="mt-1.5 font-display text-xl font-extrabold text-ink-900">@_selectedDate.ToString("MMM d, yyyy")</p>
+            <p class="mt-1.5 font-display text-base font-extrabold text-ink-900 sm:text-xl">@_selectedDate.ToString("MMM d, yyyy")</p>
             <p class="mt-0.5 text-xs text-ink-500">@selectedDayEvents.Count @(selectedDayEvents.Count == 1 ? "event" : "events") · @selectedDayExpenses.Count @(selectedDayExpenses.Count == 1 ? "expense" : "expenses")</p>
         </div>
     </div>
@@ -135,7 +135,7 @@
                         <button type="button"
                                 @onclick="() => SelectDate(day)"
                                 class="cal-day-cell @(isOutside ? "outside" : "") @(isToday ? "today" : "") @(isSelected ? "selected" : "")">
-                            <div class="flex w-full items-center justify-between gap-1">
+                            <div class="flex w-full items-center justify-center sm:justify-between sm:gap-1">
                                 <span class="cal-day-num">@day.Day</span>
                                 @if (daySpend > 0)
                                 {
@@ -147,7 +147,14 @@
 
                             @if (dayEvents is { Count: > 0 })
                             {
-                                <div class="mt-1.5 w-full space-y-1">
+                                <div class="mt-1 flex items-center justify-center gap-1 sm:hidden" aria-hidden="true">
+                                    @foreach (var ev in dayEvents.Take(3))
+                                    {
+                                        <span class="h-1.5 w-1.5 rounded-full" style="background-color: @CalendarEventCatalog.GetColor(ev.EventType)"></span>
+                                    }
+                                </div>
+
+                                <div class="mt-1.5 hidden w-full space-y-1 sm:block">
                                     @foreach (var ev in dayEvents.Take(2))
                                     {
                                         var evColor = CalendarEventCatalog.GetColor(ev.EventType);
@@ -164,7 +171,7 @@
                             }
                             else if (daySpend > 0)
                             {
-                                <span class="mt-auto block h-1.5 w-1.5 rounded-full bg-mocha-500 sm:hidden"></span>
+                                <span class="mt-1 block h-1.5 w-1.5 rounded-full bg-mocha-500 sm:hidden"></span>
                             }
                         </button>
                     }

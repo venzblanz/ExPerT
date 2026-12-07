@@ -38,7 +38,7 @@
                                 @onmouseenter="() => _hoveredStar = val"
                                 @onmouseleave="() => _hoveredStar = null"
                                 @onclick="() => _selectedRating = val"
-                                class="flex h-12 w-12 items-center justify-center rounded-2xl border transition @(active ? "border-mocha-600 bg-mocha-800 text-[#F4D7BC]" : "border-mocha-900/15 bg-white text-ink-300 hover:border-mocha-400")">
+                                class="flex h-11 w-11 items-center justify-center rounded-2xl border transition sm:h-12 sm:w-12 @(active ? "border-mocha-600 bg-mocha-800 text-[#F4D7BC]" : "border-mocha-900/15 bg-white text-ink-300 hover:border-mocha-400")">
                             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="@(active ? "currentColor" : "none")" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                             </svg>
