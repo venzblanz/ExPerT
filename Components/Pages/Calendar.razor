@@ -1,0 +1,632 @@
+@page "/calendar"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@inject CalendarEventService CalendarEventService
+@inject ExpenseService ExpenseService
+@inject CategoryService CategoryService
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Calendar | expert</PageTitle>
+
+@{
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var monthStart = new DateOnly(_year, _month, 1);
+    var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+    var monthTitle = monthStart.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+    // Build 42-day grid (Sunday through Saturday)
+    var gridStart = monthStart.AddDays(-(int)monthStart.DayOfWeek);
+    var gridDays = Enumerable.Range(0, 42).Select(offset => gridStart.AddDays(offset)).ToList();
+
+    var eventsByDate = _events.GroupBy(e => e.EventDate).ToDictionary(g => g.Key, g => g.ToList());
+    var expensesByDate = _expenses.GroupBy(e => e.Date).ToDictionary(g => g.Key, g => g.ToList());
+
+    eventsByDate.TryGetValue(_selectedDate, out var selectedDayEvents);
+    selectedDayEvents ??= [];
+    expensesByDate.TryGetValue(_selectedDate, out var selectedDayExpenses);
+    selectedDayExpenses ??= [];
+
+    var monthEvents = _events.Where(e => e.EventDate >= monthStart && e.EventDate <= monthEnd).ToList();
+    var plannedTotal = monthEvents.Where(e => !e.IsCompleted && e.Amount.HasValue).Sum(e => e.Amount!.Value);
+    var loggedMonthTotal = _expenses.Where(e => e.Date >= monthStart && e.Date <= monthEnd).Sum(e => e.Amount);
+    var completedCount = monthEvents.Count(e => e.IsCompleted);
+}
+
+<div class="space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" data-reveal>
+        <div>
+            <p class="section-label">Schedule &amp; spending log</p>
+            <h1 class="page-title mt-1">Calendar</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <div class="seg-group">
+                <button type="button" @onclick="PrevMonthAsync" class="seg-btn !px-2.5" aria-label="Previous month">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                </button>
+                <span class="min-w-[132px] px-2 text-center font-display text-sm font-bold text-ink-900">@monthTitle</span>
+                <button type="button" @onclick="NextMonthAsync" class="seg-btn !px-2.5" aria-label="Next month">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+                </button>
+            </div>
+
+            <button type="button" @onclick="JumpToTodayAsync" class="app-btn-secondary app-btn-sm">Today</button>
+            <button type="button" @onclick="() => OpenEventModal(null)" class="app-btn-primary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                Add event
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_toastMessage))
+    {
+        <div class="notice @(_toastIsWarning ? "notice-warn" : "notice-ok") justify-between" role="status">
+            <span>@_toastMessage</span>
+            <button type="button" @onclick="() => _toastMessage = null" class="text-link shrink-0 text-xs">Dismiss</button>
+        </div>
+    }
+
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="app-card p-5" data-reveal style="--reveal-delay: 0ms">
+            <p class="section-label">Scheduled this month</p>
+            <p class="mt-1.5 font-display text-2xl font-extrabold tabular-nums text-ink-900">@monthEvents.Count</p>
+            <p class="mt-0.5 text-xs text-ink-500">@completedCount completed</p>
+        </div>
+        <div class="app-card p-5" data-reveal style="--reveal-delay: 60ms">
+            <p class="section-label">Planned amounts</p>
+            <div class="mt-1.5">
+                <SplitAmount Amount="plannedTotal" CurrencyCode="@_currencyCode" CssClass="font-display text-2xl font-extrabold text-ink-900" DecimalCssClass="text-ink-500 font-semibold" />
+            </div>
+            <p class="mt-0.5 text-xs text-ink-500">Remaining events</p>
+        </div>
+        <div class="app-card p-5" data-reveal style="--reveal-delay: 120ms">
+            <p class="section-label">Logged expenses</p>
+            <div class="mt-1.5">
+                <SplitAmount Amount="loggedMonthTotal" CurrencyCode="@_currencyCode" CssClass="font-display text-2xl font-extrabold text-ink-900" DecimalCssClass="text-ink-500 font-semibold" />
+            </div>
+            <p class="mt-0.5 text-xs text-ink-500">Spent in @monthStart.ToString("MMM", CultureInfo.InvariantCulture)</p>
+        </div>
+        <div class="app-card p-5" data-reveal style="--reveal-delay: 180ms">
+            <p class="section-label">Selected day</p>
+            <p class="mt-1.5 font-display text-xl font-extrabold text-ink-900">@_selectedDate.ToString("MMM d, yyyy")</p>
+            <p class="mt-0.5 text-xs text-ink-500">@selectedDayEvents.Count @(selectedDayEvents.Count == 1 ? "event" : "events") · @selectedDayExpenses.Count @(selectedDayExpenses.Count == 1 ? "expense" : "expenses")</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section class="app-card p-4 sm:p-6 lg:col-span-8" data-reveal aria-label="Monthly calendar">
+            <div class="mb-3 grid grid-cols-7 gap-2 text-center text-xs font-bold text-ink-500">
+                <span>Sun</span>
+                <span>Mon</span>
+                <span>Tue</span>
+                <span>Wed</span>
+                <span>Thu</span>
+                <span>Fri</span>
+                <span>Sat</span>
+            </div>
+
+            @if (_isLoading)
+            {
+                <div class="grid grid-cols-7 gap-2">
+                    @for (var i = 0; i < 35; i++)
+                    {
+                        <div class="h-24 animate-pulse rounded-xl bg-mocha-200/50"></div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
+                    @foreach (var day in gridDays)
+                    {
+                        var isOutside = day.Month != _month;
+                        var isToday = day == today;
+                        var isSelected = day == _selectedDate;
+                        eventsByDate.TryGetValue(day, out var dayEvents);
+                        expensesByDate.TryGetValue(day, out var dayExpenses);
+                        var daySpend = dayExpenses?.Sum(e => e.Amount) ?? 0m;
+
+                        <button type="button"
+                                @onclick="() => SelectDate(day)"
+                                class="cal-day-cell @(isOutside ? "outside" : "") @(isToday ? "today" : "") @(isSelected ? "selected" : "")">
+                            <div class="flex w-full items-center justify-between gap-1">
+                                <span class="cal-day-num">@day.Day</span>
+                                @if (daySpend > 0)
+                                {
+                                    <span class="hidden truncate rounded-md bg-mocha-200/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-ink-900 sm:inline">
+                                        @CurrencyHelper.Format(daySpend, _currencyCode)
+                                    </span>
+                                }
+                            </div>
+
+                            @if (dayEvents is { Count: > 0 })
+                            {
+                                <div class="mt-1.5 w-full space-y-1">
+                                    @foreach (var ev in dayEvents.Take(2))
+                                    {
+                                        var evColor = CalendarEventCatalog.GetColor(ev.EventType);
+                                        <div class="flex items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold @(ev.IsCompleted ? "bg-mocha-200/50 text-ink-500 line-through" : "bg-white/90 text-ink-900")"
+                                             style="border-left: 2.5px solid @evColor">
+                                            <span class="truncate">@ev.Title</span>
+                                        </div>
+                                    }
+                                    @if (dayEvents.Count > 2)
+                                    {
+                                        <p class="px-1 text-[10px] font-bold text-ink-500">+@(dayEvents.Count - 2) more</p>
+                                    }
+                                </div>
+                            }
+                            else if (daySpend > 0)
+                            {
+                                <span class="mt-auto block h-1.5 w-1.5 rounded-full bg-mocha-500 sm:hidden"></span>
+                            }
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+
+        <aside class="app-card flex flex-col gap-5 p-5 sm:p-6 lg:col-span-4" data-reveal style="--reveal-delay: 80ms" aria-label="Selected day agenda">
+            <div class="flex items-start justify-between gap-3 border-b border-mocha-900/10 pb-4">
+                <div>
+                    <p class="section-label">@_selectedDate.ToString("dddd", CultureInfo.InvariantCulture)</p>
+                    <h2 class="panel-title mt-0.5 text-xl">@_selectedDate.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</h2>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" @onclick="() => OpenEventModal(null)" class="app-btn-primary app-btn-sm">+ Event</button>
+                    <button type="button" @onclick="OpenExpenseForSelectedDate" class="app-btn-secondary app-btn-sm">+ Expense</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="mb-2.5 flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-ink-900">Scheduled events</h3>
+                    <span class="text-xs font-semibold text-ink-500">@selectedDayEvents.Count</span>
+                </div>
+
+                @if (selectedDayEvents.Count == 0)
+                {
+                    <div class="app-card-inset p-4 text-center">
+                        <p class="text-xs text-ink-500">No events scheduled for this day.</p>
+                        <button type="button" @onclick="() => OpenEventModal(null)" class="text-link mt-1.5 text-xs">+ Add an event</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="space-y-2.5">
+                        @foreach (var ev in selectedDayEvents)
+                        {
+                            var evColor = CalendarEventCatalog.GetColor(ev.EventType);
+                            <div class="app-card-inset p-3.5 @(ev.IsCompleted ? "opacity-70" : "")">
+                                <div class="flex items-start gap-2.5">
+                                    <button type="button"
+                                            @onclick="() => ToggleEventCompletedAsync(ev)"
+                                            aria-label="Toggle completed for @ev.Title"
+                                            class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition @(ev.IsCompleted ? "border-[#2F6F4E] bg-[#2F6F4E] text-white" : "border-mocha-900/30 bg-white")">
+                                        @if (ev.IsCompleted)
+                                        {
+                                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" /></svg>
+                                        }
+                                    </button>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="h-2 w-2 rounded-full" style="background-color: @evColor"></span>
+                                            <span class="text-[11px] font-semibold text-ink-500">@CalendarEventCatalog.GetLabel(ev.EventType)</span>
+                                            @if (!string.IsNullOrWhiteSpace(ev.CategoryName))
+                                            {
+                                                <span class="text-[11px] text-ink-400">· @ev.CategoryName</span>
+                                            }
+                                        </div>
+                                        <p class="mt-0.5 font-display text-sm font-bold text-ink-900 @(ev.IsCompleted ? "line-through" : "")">@ev.Title</p>
+                                        @if (!string.IsNullOrWhiteSpace(ev.Notes))
+                                        {
+                                            <p class="mt-0.5 text-xs text-ink-500">@ev.Notes</p>
+                                        }
+                                    </div>
+                                    @if (ev.Amount.HasValue)
+                                    {
+                                        <span class="font-display text-sm font-extrabold tabular-nums text-ink-900">
+                                            @CurrencyHelper.Format(ev.Amount.Value, _currencyCode)
+                                        </span>
+                                    }
+                                </div>
+
+                                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-mocha-900/10 pt-2">
+                                    @if (!ev.IsCompleted)
+                                    {
+                                        <button type="button" @onclick="() => LogEventAsExpense(ev)" class="text-link text-xs">
+                                            Log as expense →
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-xs font-semibold text-[#2F6F4E]">Completed</span>
+                                    }
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" @onclick="() => OpenEventModal(ev)" class="text-xs font-semibold text-ink-600 hover:text-ink-900">Edit</button>
+                                        <button type="button" @onclick="() => DeleteEventAsync(ev)" class="text-xs font-semibold text-bad-600 hover:underline">Delete</button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="border-t border-mocha-900/10 pt-4">
+                <div class="mb-2.5 flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-ink-900">Expenses logged</h3>
+                    <span class="text-xs font-bold tabular-nums text-ink-700">
+                        @CurrencyHelper.Format(selectedDayExpenses.Sum(e => e.Amount), _currencyCode)
+                    </span>
+                </div>
+
+                @if (selectedDayExpenses.Count == 0)
+                {
+                    <p class="text-xs text-ink-500">No expenses logged on this date.</p>
+                }
+                else
+                {
+                    <ul class="space-y-2">
+                        @foreach (var exp in selectedDayExpenses)
+                        {
+                            <li class="flex items-center justify-between gap-3 rounded-xl border border-mocha-900/10 bg-white/75 px-3 py-2.5">
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <span class="app-icon-badge h-8 w-8" style="background-color: @exp.CategoryColorHex">
+                                        <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-4 w-4" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-bold text-ink-900">@exp.Title</p>
+                                        <p class="truncate text-[11px] text-ink-500">@exp.CategoryName</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-extrabold tabular-nums text-ink-900">
+                                    -@CurrencyHelper.Format(exp.Amount, _currencyCode)
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@if (_isEventModalOpen)
+{
+    <div class="app-modal-backdrop" @onclick="CloseEventModal">
+        <div class="app-modal-panel p-6"
+             role="dialog" aria-modal="true" aria-labelledby="event-modal-title"
+             @onclick:stopPropagation="true">
+            <div class="flex items-start justify-between gap-4 border-b border-mocha-900/10 pb-4">
+                <div>
+                    <h2 id="event-modal-title" class="panel-title text-xl">
+                        @(_eventModel.Id.HasValue ? "Edit event" : "Schedule event")
+                    </h2>
+                    <p class="mt-0.5 text-xs text-ink-500">Add a bill due date, payday, savings goal, or reminder.</p>
+                </div>
+                <button type="button" @onclick="CloseEventModal" class="flex h-9 w-9 items-center justify-center rounded-full text-ink-500 hover:bg-mocha-100 hover:text-ink-900" aria-label="Close">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                </button>
+            </div>
+
+            <EditForm Model="_eventModel" OnValidSubmit="SaveEventAsync" class="mt-5 space-y-4">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrEmpty(_eventError))
+                {
+                    <div class="notice notice-warn" role="alert">@_eventError</div>
+                }
+
+                <div>
+                    <label for="ev-title" class="field-label">Event title</label>
+                    <InputText id="ev-title" @bind-Value="_eventModel.Title" class="app-input" placeholder="Internet bill, Rent, Payday" />
+                    <ValidationMessage For="() => _eventModel.Title" />
+                </div>
+
+                <div>
+                    <span class="field-label">Event type</span>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach (var t in CalendarEventCatalog.Types)
+                        {
+                            var active = string.Equals(_eventModel.EventType, t.Key, StringComparison.OrdinalIgnoreCase);
+                            <button type="button"
+                                    @onclick="() => _eventModel.EventType = t.Key"
+                                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition @(active ? "border-mocha-800 bg-mocha-800 text-[#FFFBF6]" : "border-mocha-900/15 bg-white text-ink-700 hover:border-mocha-500")">
+                                <span class="h-2 w-2 rounded-full" style="background-color: @t.ColorHex"></span>
+                                @t.Label
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="ev-date" class="field-label">Date</label>
+                        <InputDate id="ev-date" @bind-Value="_eventModel.EventDate" class="app-input" />
+                        <ValidationMessage For="() => _eventModel.EventDate" />
+                    </div>
+                    <div>
+                        <label for="ev-amount" class="field-label">Amount (@CurrencyHelper.GetSymbol(_currencyCode), optional)</label>
+                        <InputNumber id="ev-amount" @bind-Value="_eventModel.Amount" step="0.01" class="app-input tabular-nums" placeholder="0.00" />
+                        <ValidationMessage For="() => _eventModel.Amount" />
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ev-category" class="field-label">Category (optional)</label>
+                    <InputSelect id="ev-category" @bind-Value="_eventModel.CategoryId" class="app-input">
+                        <option value="">None</option>
+                        @foreach (var cat in _categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div>
+                    <label for="ev-notes" class="field-label">Notes (optional)</label>
+                    <InputTextArea id="ev-notes" @bind-Value="_eventModel.Notes" rows="2" class="app-input !h-auto" placeholder="Account reference, autopay reminder" />
+                    <ValidationMessage For="() => _eventModel.Notes" />
+                </div>
+
+                <div class="flex items-center justify-end gap-3 border-t border-mocha-900/10 pt-4">
+                    <button type="button" @onclick="CloseEventModal" class="app-btn-secondary">Cancel</button>
+                    <button type="submit" disabled="@_isSavingEvent" class="app-btn-primary">
+                        @(_isSavingEvent ? "Saving..." : (_eventModel.Id.HasValue ? "Save changes" : "Save event"))
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<ExpenseModal IsOpen="_isExpenseModalOpen"
+              UserId="_userId"
+              CurrencyCode="@_currencyCode"
+              Categories="_categories"
+              Model="_expenseModel"
+              OnCancel="() => _isExpenseModalOpen = false"
+              OnSaved="HandleExpenseSavedAsync" />
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "new")]
+    public string? QueryNew { get; set; }
+
+    private int _userId;
+    private string _currencyCode = "USD";
+    private bool _isLoading = true;
+
+    private int _year = DateTime.Today.Year;
+    private int _month = DateTime.Today.Month;
+    private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.Today);
+
+    private IReadOnlyList<CategoryListItem> _categories = [];
+    private IReadOnlyList<CalendarEventItem> _events = [];
+    private IReadOnlyList<ExpenseListItem> _expenses = [];
+
+    private bool _isEventModalOpen;
+    private bool _isSavingEvent;
+    private string? _eventError;
+    private CalendarEventInput _eventModel = new();
+
+    private bool _isExpenseModalOpen;
+    private ExpenseInput _expenseModel = new();
+    private int? _pendingEventToCompleteId;
+
+    private string? _toastMessage;
+    private bool _toastIsWarning;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null) return;
+
+        var authState = await AuthStateTask;
+        var id = UserSessionHelper.GetUserId(authState.User);
+        if (!id.HasValue) return;
+
+        _userId = id.Value;
+        var user = await AuthService.GetUserByIdAsync(_userId);
+        _currencyCode = user?.CurrencyCode ?? UserSessionHelper.GetCurrencyCode(authState.User);
+        _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+
+        await LoadMonthAsync();
+
+        var parsedQuery = QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query);
+        var openNew = string.Equals(QueryNew, "1", StringComparison.Ordinal)
+            || (parsedQuery.TryGetValue("new", out var val) && string.Equals(val.ToString(), "1", StringComparison.Ordinal));
+        if (openNew)
+        {
+            OpenEventModal(null);
+        }
+    }
+
+    private async Task LoadMonthAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var monthStart = new DateOnly(_year, _month, 1);
+            var gridStart = monthStart.AddDays(-(int)monthStart.DayOfWeek);
+            var gridEnd = gridStart.AddDays(41);
+
+            _events = await CalendarEventService.GetEventsForRangeAsync(_userId, gridStart, gridEnd);
+            _expenses = await ExpenseService.GetExpensesAsync(_userId, new ExpenseFilter
+            {
+                DatePreset = DateFilterPreset.Custom,
+                StartDate = gridStart,
+                EndDate = gridEnd,
+                SortOrder = ExpenseSortOrder.DateDesc
+            });
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task PrevMonthAsync()
+    {
+        var prev = new DateOnly(_year, _month, 1).AddMonths(-1);
+        _year = prev.Year;
+        _month = prev.Month;
+        _selectedDate = prev;
+        await LoadMonthAsync();
+    }
+
+    private async Task NextMonthAsync()
+    {
+        var next = new DateOnly(_year, _month, 1).AddMonths(1);
+        _year = next.Year;
+        _month = next.Month;
+        _selectedDate = next;
+        await LoadMonthAsync();
+    }
+
+    private async Task JumpToTodayAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _year = today.Year;
+        _month = today.Month;
+        _selectedDate = today;
+        await LoadMonthAsync();
+    }
+
+    private async Task SelectDate(DateOnly day)
+    {
+        _selectedDate = day;
+        if (day.Year != _year || day.Month != _month)
+        {
+            _year = day.Year;
+            _month = day.Month;
+            await LoadMonthAsync();
+        }
+    }
+
+    private void OpenEventModal(CalendarEventItem? existing)
+    {
+        _eventError = null;
+        if (existing is not null)
+        {
+            _eventModel = new CalendarEventInput
+            {
+                Id = existing.Id,
+                Title = existing.Title,
+                EventDate = existing.EventDate,
+                EventType = existing.EventType,
+                Amount = existing.Amount,
+                CategoryId = existing.CategoryId,
+                Notes = existing.Notes,
+                IsCompleted = existing.IsCompleted
+            };
+        }
+        else
+        {
+            _eventModel = new CalendarEventInput
+            {
+                EventDate = _selectedDate,
+                EventType = "Bill"
+            };
+        }
+        _isEventModalOpen = true;
+    }
+
+    private void CloseEventModal()
+    {
+        if (!_isSavingEvent)
+        {
+            _isEventModalOpen = false;
+        }
+    }
+
+    private async Task SaveEventAsync()
+    {
+        _isSavingEvent = true;
+        _eventError = null;
+        try
+        {
+            var result = await CalendarEventService.SaveEventAsync(_userId, _eventModel);
+            if (!result.Success)
+            {
+                _eventError = result.Error ?? "Could not save event.";
+                return;
+            }
+
+            _isEventModalOpen = false;
+            _selectedDate = _eventModel.EventDate;
+            _year = _eventModel.EventDate.Year;
+            _month = _eventModel.EventDate.Month;
+            await LoadMonthAsync();
+            _toastIsWarning = false;
+            _toastMessage = "Event saved to calendar.";
+        }
+        finally
+        {
+            _isSavingEvent = false;
+        }
+    }
+
+    private async Task ToggleEventCompletedAsync(CalendarEventItem ev)
+    {
+        await CalendarEventService.ToggleCompletedAsync(_userId, ev.Id);
+        await LoadMonthAsync();
+    }
+
+    private async Task DeleteEventAsync(CalendarEventItem ev)
+    {
+        if (await CalendarEventService.DeleteEventAsync(_userId, ev.Id))
+        {
+            await LoadMonthAsync();
+            _toastIsWarning = false;
+            _toastMessage = $"Removed \"{ev.Title}\".";
+        }
+    }
+
+    private void OpenExpenseForSelectedDate()
+    {
+        _pendingEventToCompleteId = null;
+        _expenseModel = new ExpenseInput
+        {
+            CategoryId = _categories.Count > 0 ? _categories[0].Id : 0,
+            Date = _selectedDate
+        };
+        _isExpenseModalOpen = true;
+    }
+
+    private void LogEventAsExpense(CalendarEventItem ev)
+    {
+        _pendingEventToCompleteId = ev.Id;
+        _expenseModel = new ExpenseInput
+        {
+            Title = ev.Title,
+            Amount = ev.Amount ?? 0m,
+            CategoryId = ev.CategoryId ?? (_categories.Count > 0 ? _categories[0].Id : 0),
+            Date = ev.EventDate,
+            Notes = ev.Notes
+        };
+        _isExpenseModalOpen = true;
+    }
+
+    private async Task HandleExpenseSavedAsync(SaveExpenseResult result)
+    {
+        _isExpenseModalOpen = false;
+        if (_pendingEventToCompleteId.HasValue)
+        {
+            await CalendarEventService.ToggleCompletedAsync(_userId, _pendingEventToCompleteId.Value);
+            _pendingEventToCompleteId = null;
+        }
+        _categories = await CategoryService.GetCategoriesWithStatusAsync(_userId);
+        await LoadMonthAsync();
+        _toastIsWarning = false;
+        _toastMessage = "Expense logged and calendar updated.";
+    }
+}
