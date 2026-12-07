@@ -1,0 +1,222 @@
+@page "/rate"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject FeedbackService FeedbackService
+
+<PageTitle>Rate us | expert</PageTitle>
+
+<div class="space-y-6">
+    <div data-reveal>
+        <p class="section-label">Feedback</p>
+        <h1 class="page-title mt-1">Rate expert</h1>
+        <p class="mt-1 text-sm text-ink-500">
+            Share how expert feels for you. Your rating is saved to your account and any feedback note goes straight to our database privately.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <section class="app-card p-6 sm:p-8 lg:col-span-7" data-reveal aria-labelledby="rate-form-heading">
+            <h2 id="rate-form-heading" class="panel-title text-xl">How is your experience so far?</h2>
+            <p class="mt-1 text-xs text-ink-500">Pick a star rating and optionally tell us what you love or what we can improve.</p>
+
+            @if (!string.IsNullOrEmpty(_statusMessage))
+            {
+                <div class="notice @(_isError ? "notice-warn" : "notice-ok") mt-5" role="status">@_statusMessage</div>
+            }
+
+            <div class="mt-6">
+                <span class="field-label">Your rating</span>
+                <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Star rating">
+                    @for (var star = 1; star <= 5; star++)
+                    {
+                        var val = star;
+                        var active = (_hoveredStar ?? _selectedRating) >= val;
+                        <button type="button"
+                                role="radio"
+                                aria-checked="@(_selectedRating == val ? "true" : "false")"
+                                aria-label="@val @(val == 1 ? "star" : "stars")"
+                                @onmouseenter="() => _hoveredStar = val"
+                                @onmouseleave="() => _hoveredStar = null"
+                                @onclick="() => _selectedRating = val"
+                                class="flex h-12 w-12 items-center justify-center rounded-2xl border transition @(active ? "border-mocha-600 bg-mocha-800 text-[#F4D7BC]" : "border-mocha-900/15 bg-white text-ink-300 hover:border-mocha-400")">
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="@(active ? "currentColor" : "none")" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                            </svg>
+                        </button>
+                    }
+
+                    <span class="ml-1 text-sm font-bold text-ink-700">
+                        @GetRatingLabel(_hoveredStar ?? _selectedRating)
+                    </span>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <span class="field-label">What is this about?</span>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (var topic in Topics)
+                    {
+                        var isSelected = string.Equals(_selectedTopic, topic, StringComparison.OrdinalIgnoreCase);
+                        <button type="button"
+                                @onclick="() => _selectedTopic = topic"
+                                class="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition @(isSelected ? "border-mocha-800 bg-mocha-800 text-[#FFFBF6]" : "border-mocha-900/15 bg-white text-ink-700 hover:border-mocha-500")">
+                            @topic
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <label for="feedback-comment" class="field-label">Private feedback (optional)</label>
+                <textarea id="feedback-comment"
+                          @bind="_comment"
+                          rows="4"
+                          maxlength="1000"
+                          class="app-input !h-auto"
+                          placeholder="Ideas, missing features, rough edges, or anything you enjoyed..."></textarea>
+                <p class="mt-1.5 text-xs text-ink-500">Sent directly to the database and never shown publicly.</p>
+            </div>
+
+            <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-mocha-900/10 pt-5">
+                <a href="" class="text-link text-xs">← Back to dashboard</a>
+                <button type="button" @onclick="SubmitAsync" disabled="@(_isSubmitting || _selectedRating == 0)" class="app-btn-primary">
+                    @(_isSubmitting ? "Sending..." : (_summary?.LatestRating is not null ? "Update rating & send" : "Submit rating"))
+                </button>
+            </div>
+        </section>
+
+        <aside class="space-y-5 lg:col-span-5" data-reveal style="--reveal-delay: 80ms">
+            <div class="app-card p-6">
+                <p class="section-label">Your saved rating</p>
+                @if (_summary?.LatestRating is int saved)
+                {
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="font-display text-4xl font-extrabold text-ink-900 tabular-nums">@saved</span>
+                        <span class="text-sm font-semibold text-ink-500">out of 5 stars</span>
+                    </div>
+                    <div class="mt-2.5 flex items-center gap-1 text-mocha-600" aria-label="@saved out of 5 stars">
+                        @for (var i = 1; i <= 5; i++)
+                        {
+                            <svg class="h-5 w-5 @(i <= saved ? "text-mocha-600" : "text-mocha-200")" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                            </svg>
+                        }
+                    </div>
+                    <p class="mt-3 text-xs text-ink-500">
+                        Last updated @_summary.LastRatedAtUtc?.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt")
+                    </p>
+                }
+                else
+                {
+                    <p class="mt-2 font-display text-lg font-bold text-ink-900">Not rated yet</p>
+                    <p class="mt-1 text-xs text-ink-500">Choose your stars on the left to save your personal rating.</p>
+                }
+            </div>
+
+            <div class="app-card p-6">
+                <p class="section-label">How feedback works</p>
+                <ul class="mt-3 space-y-2.5 text-sm text-ink-600">
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-mocha-500"></span>
+                        <span>Only your own star rating is shown on this page.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-mocha-500"></span>
+                        <span>Written comments are stored privately in the database and never displayed back on screen.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-mocha-500"></span>
+                        <span>You can update your rating or send another note anytime as expert improves.</span>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private static readonly string[] Topics =
+    [
+        "Overall experience",
+        "Design & feel",
+        "Speed & performance",
+        "Feature idea",
+        "Bug report"
+    ];
+
+    private int _userId;
+    private int _selectedRating;
+    private int? _hoveredStar;
+    private string _selectedTopic = "Overall experience";
+    private string _comment = string.Empty;
+    private bool _isSubmitting;
+    private string? _statusMessage;
+    private bool _isError;
+    private UserRatingSummary? _summary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null) return;
+
+        var authState = await AuthStateTask;
+        var id = UserSessionHelper.GetUserId(authState.User);
+        if (!id.HasValue) return;
+
+        _userId = id.Value;
+        await LoadSummaryAsync();
+        if (_summary?.LatestRating is int existing)
+        {
+            _selectedRating = existing;
+        }
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        _summary = await FeedbackService.GetUserRatingSummaryAsync(_userId);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_selectedRating is < 1 or > 5)
+        {
+            _isError = true;
+            _statusMessage = "Please select a star rating before submitting.";
+            return;
+        }
+
+        _isSubmitting = true;
+        _statusMessage = null;
+        try
+        {
+            var res = await FeedbackService.SubmitFeedbackAsync(_userId, _selectedRating, _selectedTopic, _comment);
+            if (!res.Success)
+            {
+                _isError = true;
+                _statusMessage = res.Error ?? "Could not save feedback.";
+                return;
+            }
+
+            _comment = string.Empty;
+            _isError = false;
+            _statusMessage = "Thank you! Your rating and feedback have been saved.";
+            await LoadSummaryAsync();
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private static string GetRatingLabel(int rating) => rating switch
+    {
+        1 => "Needs work",
+        2 => "Fair",
+        3 => "Good",
+        4 => "Really nice",
+        5 => "Love it",
+        _ => "Select a rating"
+    };
+}
