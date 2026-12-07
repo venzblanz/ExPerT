@@ -189,7 +189,7 @@ Do not commit production secrets or local `expert.db` files to the repository.
 
 ## Acknowledgments
 
-Navigation drawer and dashboard presentation drew inspiration from [Dango](https://github.com/serifpersia/dango) and [ReNote](https://github.com/venzblanz/ReNote).
+Navigation drawer and dashboard presentation drew inspiration from [ReNote](https://github.com/venzblanz/ReNote).
 
 ---
 
