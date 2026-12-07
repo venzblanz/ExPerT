@@ -114,7 +114,7 @@
         </div>
     </section>
 
-    <section class="app-card p-5 sm:p-6" data-reveal style="--reveal-delay: 100ms" aria-label="Expense list">
+    <section class="app-card p-4 sm:p-6" data-reveal style="--reveal-delay: 100ms" aria-label="Expense list">
         @if (_isLoading)
         {
             <p class="p-8 text-center text-ink-500" role="status">Loading your expenses...</p>
@@ -198,15 +198,15 @@
                             {
                                 statusByCat.TryGetValue(exp.CategoryId, out var catBudget);
 
-                                <li class="expense-row flex flex-col justify-between gap-3 rounded-xl px-3 py-3.5 sm:flex-row sm:items-center">
-                                    <div class="flex min-w-0 flex-1 items-center gap-3.5">
-                                        <span class="app-icon-badge h-10 w-10" style="background-color: @exp.CategoryColorHex">
-                                            <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-5 w-5" />
+                                <li class="expense-row flex flex-col justify-between gap-2.5 rounded-xl px-1.5 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-3 sm:py-3.5">
+                                    <div class="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3.5">
+                                        <span class="app-icon-badge mt-0.5 h-9 w-9 sm:mt-0 sm:h-10 sm:w-10" style="background-color: @exp.CategoryColorHex">
+                                            <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-4 w-4 sm:h-5 sm:w-5" />
                                         </span>
 
                                         <div class="min-w-0 flex-1">
                                             <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                <span class="truncate font-bold text-ink-900">@exp.Title</span>
+                                                <span class="break-words text-[13.5px] font-bold leading-snug text-ink-900 sm:text-[15px]">@exp.Title</span>
                                                 @if (catBudget is { IsOverBudget: true })
                                                 {
                                                     <span class="chip chip-over">Over budget</span>
@@ -216,20 +216,20 @@
                                                     <span class="chip chip-near">Near limit</span>
                                                 }
                                             </p>
-                                            <p class="truncate text-xs text-ink-500">@exp.CategoryName@(!string.IsNullOrWhiteSpace(exp.Notes) ? $" · {exp.Notes}" : "")</p>
+                                            <p class="mt-0.5 break-words text-[11.5px] text-ink-500 sm:truncate sm:text-xs">@exp.CategoryName@(!string.IsNullOrWhiteSpace(exp.Notes) ? $" · {exp.Notes}" : "")</p>
                                         </div>
                                     </div>
 
-                                    <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end sm:gap-4">
-                                        <div class="text-right">
+                                    <div class="flex flex-wrap items-center justify-between gap-2.5 pl-11 sm:justify-end sm:gap-4 sm:pl-0">
+                                        <div class="text-left sm:text-right">
                                             <SplitAmount Amount="exp.Amount"
                                                          CurrencyCode="@_currencyCode"
                                                          ShowNegativeSign="true"
-                                                         CssClass="font-bold text-ink-900"
+                                                         CssClass="text-sm font-bold text-ink-900 sm:text-base"
                                                          DecimalCssClass="text-ink-500" />
                                             @if (!groupByDay)
                                             {
-                                                <p class="text-xs text-ink-500">@exp.Date.ToString("MMM d, yyyy")</p>
+                                                <p class="text-[11.5px] text-ink-500 sm:text-xs">@exp.Date.ToString("MMM d, yyyy")</p>
                                             }
                                         </div>
 
