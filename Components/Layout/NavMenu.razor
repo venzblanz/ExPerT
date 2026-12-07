@@ -1,263 +1,334 @@
 @inject AuthService AuthService
 @inject CategoryService CategoryService
+@inject CalendarEventService CalendarEventService
 
-<aside class="mocha-sidebar fixed inset-y-0 left-0 z-20 hidden flex-col justify-between p-3 md:flex md:w-20 lg:w-60 lg:p-4" aria-label="Primary sidebar">
-    <div class="space-y-6">
-        <a href="" class="group flex items-center justify-center gap-3 px-1 py-1 lg:justify-start" aria-label="ExPerT home">
-            <span class="mocha-sticker-icon h-10 w-10 bg-cream-25 transition-transform duration-150 group-hover:-rotate-6">
-                <BrandSprite CssClass="h-7 w-7" />
-            </span>
-            <div class="hidden lg:block">
-                <span class="block font-display text-2xl font-semibold leading-none text-espresso-950">ExPerT</span>
-                <span class="mt-0.5 block text-[11px] font-semibold text-cocoa-500">Expense Tracker</span>
-            </div>
-        </a>
-
-        <nav class="space-y-1.5" aria-label="Main">
-            <NavLink href="" Match="NavLinkMatch.All"
-                     class="nav-rail-link justify-center lg:justify-start"
-                     title="Dashboard">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z" fill="currentColor" fill-opacity="0.16" />
-                    <path d="M9.5 21.5v-6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v6" />
-                </svg>
-                <span class="hidden lg:inline">Dashboard</span>
-            </NavLink>
-
-            <NavLink href="expenses"
-                     class="nav-rail-link justify-center lg:justify-start"
-                     title="Expenses">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="4" y="3" width="16" height="18" rx="3" fill="currentColor" fill-opacity="0.15" />
-                    <path d="M8 8.5h8M8 12.5h8M8 16.5h4.5" />
-                </svg>
-                <span class="hidden lg:inline">Expenses</span>
-            </NavLink>
-
-            <NavLink href="categories"
-                     class="nav-rail-link justify-center lg:justify-start"
-                     title="Categories & Budgets">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="8" height="8" rx="2.2" fill="currentColor" fill-opacity="0.2" />
-                    <rect x="13" y="3" width="8" height="8" rx="2.2" />
-                    <rect x="3" y="13" width="8" height="8" rx="2.2" />
-                    <rect x="13" y="13" width="8" height="8" rx="2.2" fill="currentColor" fill-opacity="0.2" />
-                </svg>
-                <span class="hidden lg:inline">Categories</span>
-            </NavLink>
-
-            <NavLink href="account"
-                     class="nav-rail-link justify-center lg:justify-start"
-                     title="Account">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="8" r="4" fill="currentColor" fill-opacity="0.18" />
-                    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-                </svg>
-                <span class="hidden lg:inline">Account</span>
-            </NavLink>
-        </nav>
-
-        @if (_isAuthenticated)
-        {
-            <div class="hidden border-t border-latte-200 pt-4 lg:block">
-                <a href="/api/expenses/export" class="mocha-btn-secondary w-full text-xs">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="7 10 12 15 17 10" />
-                        <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                    Export CSV
-                </a>
-            </div>
-        }
-    </div>
-
-    @if (_isAuthenticated)
-    {
-        <div class="hidden border-t border-latte-200 pt-3 lg:block">
-            <a href="account"
-               class="group flex items-center gap-2.5 rounded-2xl border border-transparent bg-latte-100/85 p-2.5 transition hover:border-latte-300 hover:bg-latte-100"
-               title="Account and preferences">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-espresso-950 bg-gradient-to-br from-espresso-900 to-mocha-600 text-xs font-bold text-cream-25 transition-transform group-hover:scale-105">
-                    @UserSessionHelper.GetInitials(_displayName)
-                </span>
-                <div class="min-w-0 flex-1">
-                    <p class="truncate text-xs font-bold text-espresso-950">@_displayName</p>
-                    <p class="truncate text-[11px] text-cocoa-500">@_currencyCode · Preferences</p>
-                </div>
-                <svg class="h-4 w-4 shrink-0 text-cocoa-400 transition-transform group-hover:translate-x-0.5 group-hover:text-espresso-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m9 18 6-6-6-6" />
-                </svg>
-            </a>
-        </div>
-    }
-</aside>
-
-<header class="mocha-topbar sticky top-0 z-20 md:pl-20 lg:pl-60">
-    <div class="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
-        <div class="flex items-center gap-3">
-            <a href="" class="flex items-center gap-2.5 md:hidden" aria-label="ExPerT home">
-                <span class="mocha-sticker-icon h-9 w-9 bg-cream-25">
-                    <BrandSprite CssClass="h-6 w-6" />
-                </span>
-                <span class="font-display text-xl font-semibold text-espresso-950">ExPerT</span>
-            </a>
-
-            <div class="hidden items-center gap-2 rounded-full border border-latte-300 bg-cream-25/85 px-3.5 py-1.5 text-xs font-semibold text-cocoa-600 lg:inline-flex">
-                <span class="mocha-pulse-dot h-2 w-2 rounded-full bg-sage-600"></span>
-                <span>@DateTime.Today.ToString("ddd, MMM d")</span>
-                <span class="text-cocoa-400">·</span>
-                <span>@_currencyCode</span>
-            </div>
-        </div>
-
-        @if (_isAuthenticated)
-        {
-            <form action="/expenses" method="get" class="hidden flex-1 max-w-md md:flex" role="search" aria-label="Search expenses">
-                <div class="relative flex w-full items-center">
-                    <svg class="pointer-events-none absolute left-3.5 h-4 w-4 text-cocoa-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-3.5-3.5" />
-                    </svg>
-                    <input type="search"
-                           name="search"
-                           placeholder="Search expenses, notes, categories..."
-                           aria-label="Search expenses"
-                           class="mocha-input !min-h-10 !rounded-full !pl-10 !pr-16 !text-xs" />
-                    <button type="submit"
-                            class="absolute right-1.5 rounded-full bg-latte-100 px-3 py-1 text-[11px] font-bold text-espresso-950 transition hover:bg-espresso-950 hover:text-cream-25">
-                        Find
-                    </button>
-                </div>
-            </form>
-        }
-
-        <div class="flex shrink-0 items-center gap-2.5">
+<header class="dash-header">
+    <div class="mx-auto flex h-full max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-8">
+        <div class="flex items-center gap-3 sm:gap-4">
             @if (_isAuthenticated)
             {
-                <details class="relative">
-                    <summary class="relative flex h-11 w-11 list-none items-center justify-center rounded-full border-[1.75px] border-espresso-800 bg-cream-25 text-espresso-950 shadow-[0_2px_0_#DFD1C2] transition hover:bg-latte-100"
-                             aria-label="Budget alerts (@_alerts.Count active)">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" fill="currentColor" fill-opacity="0.16" />
-                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                <button type="button"
+                        class="burger-btn"
+                        data-drawer-toggle
+                        data-tour="burger"
+                        aria-label="Open navigation menu"
+                        aria-controls="dangoDrawer"
+                        aria-expanded="false">
+                    <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="4" y1="6.5" x2="20" y2="6.5" />
+                        <line x1="4" y1="12" x2="20" y2="12" />
+                        <line x1="4" y1="17.5" x2="20" y2="17.5" />
+                    </svg>
+                </button>
+            }
+
+            <a href="" class="dash-brand-block" title="expert home">
+                <BrandSprite CssClass="h-9 w-9 shrink-0" />
+                <span class="brand-name">expert</span>
+            </a>
+
+            @if (_isAuthenticated)
+            {
+                <nav class="dash-nav-links hidden md:flex" data-tour="nav" aria-label="Main navigation">
+                    <NavLink href="" Match="NavLinkMatch.All" class="nav-link-pill">
+                        <span>Dashboard</span>
+                    </NavLink>
+                    <NavLink href="expenses" class="nav-link-pill">
+                        <span>Expenses</span>
+                    </NavLink>
+                    <NavLink href="categories" class="nav-link-pill">
+                        <span>Categories</span>
+                    </NavLink>
+                    <NavLink href="calendar" class="nav-link-pill">
+                        <span>Calendar</span>
+                    </NavLink>
+                </nav>
+            }
+        </div>
+
+        <div class="flex shrink-0 items-center gap-2.5 sm:gap-3" data-tour="search-bell">
+            @if (_isAuthenticated)
+            {
+                <form method="get" action="/expenses" class="header-search-wrap hidden sm:flex" role="search" aria-label="Search expenses">
+                    <button type="submit" class="flex items-center justify-center text-ink-500 transition hover:text-ink-900" aria-label="Search">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="m20 20-3.5-3.5" />
                         </svg>
-                        @if (_alerts.Count > 0)
+                    </button>
+                    <input id="headerSearchInput"
+                           type="search"
+                           name="search"
+                           placeholder="Search expenses..."
+                           class="header-search-input"
+                           autocomplete="off" />
+                    <kbd class="header-search-kbd">Ctrl K</kbd>
+                </form>
+
+                <details class="header-popover relative">
+                    <summary class="header-bell-btn relative list-none" aria-label="Notifications (@_totalNotifications active)">
+                        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                        @if (_totalNotifications > 0)
                         {
-                            <span class="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full border-[1.5px] border-cream-25 px-1 text-[10px] font-extrabold text-white @(_alerts.Any(a => a.IsOverBudget) ? "bg-cherry-600" : "bg-amber-600")"
-                                  aria-hidden="true">
-                                @(_alerts.Count > 9 ? "9+" : _alerts.Count.ToString())
+                            <span class="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full border-2 border-[#F3EAE0] px-1 text-[10px] font-bold text-white @(_alerts.Any(a => a.IsOverBudget) ? "bg-[#B43C32]" : "bg-[#8C5332]")" aria-hidden="true">
+                                @(_totalNotifications > 9 ? "9+" : _totalNotifications.ToString())
                             </span>
                         }
                     </summary>
 
-                    <div class="mocha-popover absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] p-4">
-                        <div class="flex items-baseline justify-between gap-3 border-b border-latte-200 pb-3">
-                            <span class="font-bold text-espresso-950">Budget alerts</span>
-                            <span class="text-xs font-semibold text-cocoa-500">@_alerts.Count active</span>
+                    <div class="header-dropdown absolute right-0 z-50 mt-2.5 w-[min(22rem,calc(100vw-2rem))] p-3.5">
+                        <div class="flex items-baseline justify-between gap-3 border-b border-mocha-900/10 px-1.5 pb-2.5 pt-0.5">
+                            <span class="font-display text-sm font-bold text-ink-900">Alerts &amp; upcoming</span>
+                            <span class="text-xs font-semibold text-ink-500">@_totalNotifications active</span>
                         </div>
-                        @if (_alerts.Count == 0)
+
+                        @if (_totalNotifications == 0)
                         {
-                            <p class="py-4 text-xs font-medium text-cocoa-500">All your budgets are on track.</p>
+                            <p class="px-1.5 py-4 text-xs text-ink-500">All budgets are on track and no events are due in the next 7 days.</p>
                         }
                         else
                         {
-                            <ul class="mt-1 max-h-64 overflow-y-auto">
-                                @foreach (var alert in _alerts)
+                            <div class="mt-2 max-h-72 space-y-2 overflow-y-auto">
+                                @if (_alerts.Count > 0)
                                 {
-                                    <li class="flex items-center justify-between gap-3 border-b border-latte-200 py-2.5 last:border-b-0">
-                                        <div class="min-w-0">
-                                            <p class="truncate text-xs font-bold text-espresso-950">@alert.CategoryName</p>
-                                            <p class="text-[11px] text-cocoa-500">@CurrencyHelper.Format(alert.Spent, _currencyCode) of @CurrencyHelper.Format(alert.Limit!.Value, _currencyCode) @alert.Period.ToString().ToLowerInvariant()</p>
-                                        </div>
-                                        <span class="chip @(alert.IsOverBudget ? "chip-over" : "chip-near")">
-                                            @(alert.IsOverBudget ? $"{CurrencyHelper.Format(alert.OverAmount, _currencyCode)} over" : $"{alert.PercentageUsed:0}% used")
-                                        </span>
-                                    </li>
+                                    <div>
+                                        <p class="px-1.5 pb-1 text-[11px] font-semibold text-ink-500">Budget alerts</p>
+                                        <ul class="space-y-1">
+                                            @foreach (var alert in _alerts)
+                                            {
+                                                <li class="flex items-center justify-between gap-2.5 rounded-xl bg-mocha-100/70 px-2.5 py-2">
+                                                    <div class="min-w-0">
+                                                        <p class="truncate text-xs font-bold text-ink-900">@alert.CategoryName</p>
+                                                        <p class="text-[11px] text-ink-500">@CurrencyHelper.Format(alert.Spent, _currencyCode) of @CurrencyHelper.Format(alert.Limit!.Value, _currencyCode)</p>
+                                                    </div>
+                                                    <span class="chip @(alert.IsOverBudget ? "chip-over" : "chip-near")">
+                                                        @(alert.IsOverBudget ? $"{CurrencyHelper.Format(alert.OverAmount, _currencyCode)} over" : $"{alert.PercentageUsed:0}% used")
+                                                    </span>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
                                 }
-                            </ul>
+
+                                @if (_soonEvents.Count > 0)
+                                {
+                                    <div>
+                                        <p class="px-1.5 pb-1 text-[11px] font-semibold text-ink-500">Upcoming within 7 days</p>
+                                        <ul class="space-y-1">
+                                            @foreach (var ev in _soonEvents)
+                                            {
+                                                <li class="flex items-center justify-between gap-2.5 rounded-xl bg-mocha-100/70 px-2.5 py-2">
+                                                    <div class="min-w-0">
+                                                        <p class="truncate text-xs font-bold text-ink-900">@ev.Title</p>
+                                                        <p class="text-[11px] text-ink-500">@ev.EventDate.ToString("MMM d") · @CalendarEventCatalog.GetLabel(ev.EventType)</p>
+                                                    </div>
+                                                    @if (ev.Amount.HasValue)
+                                                    {
+                                                        <span class="text-xs font-bold tabular-nums text-ink-900">@CurrencyHelper.Format(ev.Amount.Value, _currencyCode)</span>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+                            </div>
                         }
-                        <div class="mt-2 flex justify-end border-t border-latte-200 pt-3">
-                            <a href="categories" class="text-link text-xs">Manage budgets</a>
-                        </div>
-                    </div>
-                </details>
 
-                <details class="relative">
-                    <summary class="flex min-h-[44px] list-none items-center gap-2 rounded-full border-[1.75px] border-espresso-800 bg-cream-25 py-1 pl-1.5 pr-2.5 shadow-[0_2px_0_#DFD1C2] transition hover:bg-latte-100 sm:pr-3"
-                             aria-label="Account menu">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-full border border-espresso-950 bg-gradient-to-br from-espresso-900 to-mocha-600 text-xs font-bold text-cream-25">
-                            @UserSessionHelper.GetInitials(_displayName)
-                        </span>
-                        <span class="hidden max-w-[120px] truncate text-xs font-bold text-espresso-950 sm:inline">@_displayName</span>
-                        <svg class="hidden h-4 w-4 text-cocoa-500 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m6 9 6 6 6-6" />
-                        </svg>
-                    </summary>
-
-                    <div class="mocha-popover absolute right-0 z-30 mt-2 w-60 p-3">
-                        <div class="border-b border-latte-200 px-2 pb-2.5 pt-1">
-                            <p class="truncate text-sm font-bold text-espresso-950">@_displayName</p>
-                            <p class="truncate text-xs text-cocoa-500">@_email</p>
+                        <div class="mt-2.5 flex items-center justify-between border-t border-mocha-900/10 px-1.5 pt-2.5">
+                            <a href="calendar" class="text-link text-xs">Open calendar</a>
+                            <a href="categories" class="text-link text-xs">Manage budgets →</a>
                         </div>
-                        <div class="space-y-1 py-2">
-                            <a href="account" class="block rounded-xl px-2.5 py-2 text-xs font-bold text-espresso-950 transition hover:bg-latte-100">Account and preferences</a>
-                            <a href="categories" class="block rounded-xl px-2.5 py-2 text-xs font-bold text-espresso-950 transition hover:bg-latte-100">Categories and budgets</a>
-                        </div>
-                        <form method="post" action="/auth/logout" data-enhance="false" class="border-t border-latte-200 pt-1.5">
-                            <AntiforgeryToken />
-                            <button type="submit" class="w-full rounded-xl px-2.5 py-2 text-left text-xs font-bold text-cherry-700 transition hover:bg-cherry-100">Sign out</button>
-                        </form>
                     </div>
                 </details>
             }
             else
             {
-                <a href="login" class="mocha-btn-primary mocha-btn-sm">Sign in</a>
+                <a href="login" class="app-btn-primary app-btn-sm">Sign in</a>
             }
         </div>
     </div>
 </header>
 
-<nav class="mocha-bottom-nav fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 gap-1 px-2 py-1.5 md:hidden" aria-label="Main, mobile">
-    <NavLink href="" Match="NavLinkMatch.All"
-             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
-             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
-        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z" />
-        </svg>
-        <span>Home</span>
-    </NavLink>
-    <NavLink href="expenses"
-             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
-             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
-        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="3" width="16" height="18" rx="3" />
-            <path d="M8 8.5h8M8 12.5h8" />
-        </svg>
-        <span>Expenses</span>
-    </NavLink>
-    <NavLink href="categories"
-             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
-             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
-        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="8" height="8" rx="2" />
-            <rect x="13" y="3" width="8" height="8" rx="2" />
-            <rect x="3" y="13" width="8" height="8" rx="2" />
-            <rect x="13" y="13" width="8" height="8" rx="2" />
-        </svg>
-        <span>Budgets</span>
-    </NavLink>
-    <NavLink href="account"
-             class="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-cocoa-600 transition"
-             ActiveClass="!bg-espresso-950 !text-cream-25 !font-bold shadow-[0_2px_0_#5C3A28]">
-        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-        </svg>
-        <span>Account</span>
-    </NavLink>
-</nav>
+@if (_isAuthenticated)
+{
+    <div id="dangoDrawerOverlay" class="app-drawer-overlay" aria-hidden="true"></div>
+
+    <aside id="dangoDrawer" class="app-drawer" aria-label="Workspace menu">
+        <div class="flex items-center justify-between border-b border-mocha-900/10 px-4 py-4">
+            <a href="" class="dash-brand-block" data-drawer-close>
+                <BrandSprite CssClass="h-8 w-8 shrink-0" />
+                <span class="brand-name text-xl">expert</span>
+            </a>
+            <button type="button"
+                    class="flex h-9 w-9 items-center justify-center rounded-xl text-ink-500 transition hover:bg-mocha-200/70 hover:text-ink-900"
+                    data-drawer-close
+                    aria-label="Close navigation menu">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="border-b border-mocha-900/10 px-4 py-4">
+            <div class="flex items-center gap-3 rounded-2xl border border-mocha-900/10 bg-white/75 p-3">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mocha-800 font-display text-sm font-bold text-[#FFFBF6]">
+                    @UserSessionHelper.GetInitials(_displayName)
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-bold text-ink-900">@_displayName</p>
+                    <p class="truncate text-xs text-ink-500">@_email</p>
+                </div>
+                <span class="chip chip-none text-[11px]">@_currencyCode</span>
+            </div>
+
+            <form method="get" action="/expenses" class="mt-3 sm:hidden" role="search">
+                <input id="drawerSearchInput"
+                       type="search"
+                       name="search"
+                       placeholder="Search expenses..."
+                       class="app-input !min-h-10 !text-sm"
+                       autocomplete="off" />
+            </form>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-3 py-4">
+            <p class="mb-2 px-3 text-xs font-semibold text-ink-500">Workspace</p>
+            <nav class="space-y-1" aria-label="Drawer navigation">
+                <NavLink href="" Match="NavLinkMatch.All" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                        <polyline points="9 22 9 12 15 12 15 22" />
+                    </svg>
+                    <span>Dashboard</span>
+                </NavLink>
+
+                <NavLink href="expenses" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="3" width="16" height="18" rx="3" />
+                        <path d="M8 8.5h8M8 12.5h8M8 16.5h4.5" />
+                    </svg>
+                    <span>Expenses</span>
+                </NavLink>
+
+                <NavLink href="categories" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="8" height="8" rx="2" />
+                        <rect x="13" y="3" width="8" height="8" rx="2" />
+                        <rect x="3" y="13" width="8" height="8" rx="2" />
+                        <rect x="13" y="13" width="8" height="8" rx="2" />
+                    </svg>
+                    <span>Categories &amp; budgets</span>
+                </NavLink>
+
+                <NavLink href="calendar" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                        <line x1="16" y1="2" x2="16" y2="6" />
+                        <line x1="8" y1="2" x2="8" y2="6" />
+                        <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                    <span>Calendar &amp; events</span>
+                </NavLink>
+            </nav>
+
+            <p class="mb-2 mt-6 px-3 text-xs font-semibold text-ink-500">Account &amp; tools</p>
+            <div class="space-y-1">
+                <NavLink href="account" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M20 21a8 8 0 0 0-16 0" />
+                    </svg>
+                    <span>Account &amp; preferences</span>
+                </NavLink>
+
+                <NavLink href="rate" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                    <span>Rate us</span>
+                </NavLink>
+
+                <a href="/api/expenses/export" class="drawer-nav-item">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Export CSV</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="border-t border-mocha-900/10 p-4">
+            <form method="post" action="/auth/logout" data-enhance="false">
+                <AntiforgeryToken />
+                <button type="submit" class="app-btn-danger w-full">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    Sign out
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <nav class="mobile-bottom-dock grid grid-cols-5 items-center md:hidden" aria-label="Mobile navigation">
+        <NavLink href="" Match="NavLinkMatch.All" class="dock-item">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+            <span>Home</span>
+            <span class="dock-active-dot"></span>
+        </NavLink>
+
+        <NavLink href="expenses" class="dock-item">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="18" rx="3" />
+                <path d="M8 8.5h8M8 12.5h8M8 16.5h4.5" />
+            </svg>
+            <span>Expenses</span>
+            <span class="dock-active-dot"></span>
+        </NavLink>
+
+        <a href="expenses?new=1" class="dock-item" title="Add expense" aria-label="Add expense">
+            <span class="dock-center-action">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+            </span>
+        </a>
+
+        <NavLink href="calendar" class="dock-item">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span>Calendar</span>
+            <span class="dock-active-dot"></span>
+        </NavLink>
+
+        <NavLink href="categories" class="dock-item">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="8" height="8" rx="2" />
+                <rect x="13" y="3" width="8" height="8" rx="2" />
+                <rect x="3" y="13" width="8" height="8" rx="2" />
+                <rect x="13" y="13" width="8" height="8" rx="2" />
+            </svg>
+            <span>Budgets</span>
+            <span class="dock-active-dot"></span>
+        </NavLink>
+    </nav>
+}
 
 @code {
     [CascadingParameter]
@@ -268,6 +339,8 @@
     private string _email = string.Empty;
     private string _currencyCode = "USD";
     private List<CategoryBudgetStatus> _alerts = [];
+    private List<CalendarEventItem> _soonEvents = [];
+    private int _totalNotifications => _alerts.Count + _soonEvents.Count;
 
     protected override async Task OnInitializedAsync()
     {
@@ -306,6 +379,9 @@
                 .OrderByDescending(s => s.IsOverBudget)
                 .ThenByDescending(s => s.PercentageUsed)
                 .ToList();
+
+            var upcoming = await CalendarEventService.GetUpcomingEventsAsync(userId.Value, daysAhead: 7, limit: 4);
+            _soonEvents = upcoming.ToList();
         }
     }
 }

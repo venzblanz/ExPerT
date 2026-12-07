@@ -8,14 +8,17 @@
 @inject AuthService AuthService
 @inject NavigationManager Navigation
 
-<PageTitle>Expenses | ExPerT</PageTitle>
+<PageTitle>Expenses | expert</PageTitle>
 
 <div class="space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 class="page-title">Expenses</h1>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" data-reveal>
+        <div>
+            <p class="section-label">Transaction ledger</p>
+            <h1 class="page-title mt-1">Expenses</h1>
+        </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-            <a href="@BuildExportUrl()" download class="mocha-btn-secondary">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="@BuildExportUrl()" download class="app-btn-secondary">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                     <polyline points="7 10 12 15 17 10" />
@@ -23,8 +26,8 @@
                 </svg>
                 Export CSV
             </a>
-            <button type="button" @onclick="OpenAddModal" class="mocha-btn-primary">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <button type="button" @onclick="OpenAddModal" class="app-btn-primary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
                     <line x1="12" y1="5" x2="12" y2="19" />
                     <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
@@ -35,13 +38,13 @@
 
     @if (!string.IsNullOrEmpty(_toastMessage))
     {
-        <div class="notice @(_toastIsWarning ? "notice-warn" : "notice-ok")" role="status">
+        <div class="notice @(_toastIsWarning ? "notice-warn" : "notice-ok") justify-between" role="status">
             <span>@_toastMessage</span>
-            <button type="button" @onclick="() => _toastMessage = null" class="text-link text-sm">Dismiss</button>
+            <button type="button" @onclick="() => _toastMessage = null" class="text-link shrink-0 text-xs">Dismiss</button>
         </div>
     }
 
-    <section class="panel space-y-4 p-4 sm:p-5" aria-label="Filter expenses">
+    <section class="app-card space-y-4 p-5 sm:p-6" data-reveal style="--reveal-delay: 50ms" aria-label="Filter expenses">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
                 <label for="filter-search" class="field-label">Search</label>
@@ -51,12 +54,12 @@
                        @bind:event="oninput"
                        @bind:after="LoadExpensesAsync"
                        placeholder="Title or notes"
-                       class="mocha-input" />
+                       class="app-input" />
             </div>
 
             <div>
                 <label for="filter-category" class="field-label">Category</label>
-                <select id="filter-category" @bind="_selectedCategoryIdString" @bind:after="OnCategoryFilterChangedAsync" class="mocha-input">
+                <select id="filter-category" @bind="_selectedCategoryIdString" @bind:after="OnCategoryFilterChangedAsync" class="app-input">
                     <option value="">All categories</option>
                     @foreach (var cat in _categories)
                     {
@@ -67,7 +70,7 @@
 
             <div>
                 <label for="filter-range" class="field-label">Date range</label>
-                <select id="filter-range" @bind="_filter.DatePreset" @bind:after="LoadExpensesAsync" class="mocha-input">
+                <select id="filter-range" @bind="_filter.DatePreset" @bind:after="LoadExpensesAsync" class="app-input">
                     <option value="@DateFilterPreset.ThisMonth">This month</option>
                     <option value="@DateFilterPreset.ThisWeek">This week (Mon to Sun)</option>
                     <option value="@DateFilterPreset.LastMonth">Last month</option>
@@ -78,7 +81,7 @@
 
             <div>
                 <label for="filter-sort" class="field-label">Sort by</label>
-                <select id="filter-sort" @bind="_filter.SortOrder" @bind:after="LoadExpensesAsync" class="mocha-input">
+                <select id="filter-sort" @bind="_filter.SortOrder" @bind:after="LoadExpensesAsync" class="app-input">
                     <option value="@ExpenseSortOrder.DateDesc">Newest first</option>
                     <option value="@ExpenseSortOrder.DateAsc">Oldest first</option>
                     <option value="@ExpenseSortOrder.AmountDesc">Highest amount</option>
@@ -92,36 +95,36 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                     <label for="filter-start" class="field-label">Start date</label>
-                    <InputDate id="filter-start" @bind-Value="_filter.StartDate" @bind-Value:after="LoadExpensesAsync" class="mocha-input" />
+                    <InputDate id="filter-start" @bind-Value="_filter.StartDate" @bind-Value:after="LoadExpensesAsync" class="app-input" />
                 </div>
                 <div>
                     <label for="filter-end" class="field-label">End date</label>
-                    <InputDate id="filter-end" @bind-Value="_filter.EndDate" @bind-Value:after="LoadExpensesAsync" class="mocha-input" />
+                    <InputDate id="filter-end" @bind-Value="_filter.EndDate" @bind-Value:after="LoadExpensesAsync" class="app-input" />
                 </div>
             </div>
         }
 
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-latte-200 pt-4" aria-live="polite">
-            <p class="text-cocoa-600">
-                Showing <strong class="text-espresso-950">@_expenses.Count</strong>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-mocha-900/10 pt-4 text-sm" aria-live="polite">
+            <p class="text-ink-600">
+                Showing <strong class="text-ink-900">@_expenses.Count</strong>
                 @(_expenses.Count == 1 ? "expense" : "expenses"), totaling
-                <strong class="tabular-nums text-espresso-950">@CurrencyHelper.Format(_expenses.Sum(e => e.Amount), _currencyCode)</strong>
+                <strong class="tabular-nums text-ink-900">@CurrencyHelper.Format(_expenses.Sum(e => e.Amount), _currencyCode)</strong>
             </p>
-            <button type="button" @onclick="ResetFiltersAsync" class="text-link text-sm">Reset filters</button>
+            <button type="button" @onclick="ResetFiltersAsync" class="text-link text-xs">Reset filters</button>
         </div>
     </section>
 
-    <section class="panel p-5 sm:p-6" aria-label="Expense list">
+    <section class="app-card p-5 sm:p-6" data-reveal style="--reveal-delay: 100ms" aria-label="Expense list">
         @if (_isLoading)
         {
-            <p class="p-8 text-center text-cocoa-600" role="status">Loading your expenses...</p>
+            <p class="p-8 text-center text-ink-500" role="status">Loading your expenses...</p>
         }
         else if (_expenses.Count == 0)
         {
-            <div class="p-10 text-center">
+            <div class="rounded-2xl border border-dashed border-mocha-900/20 p-10 text-center">
                 <h2 class="panel-title">No matching expenses</h2>
-                <p class="mx-auto mt-2 max-w-sm text-cocoa-600">Try a wider date range or clear the search, or add a new expense.</p>
-                <button type="button" @onclick="OpenAddModal" class="mocha-btn-primary mt-5">Add expense</button>
+                <p class="mx-auto mt-2 max-w-sm text-sm text-ink-500">Try a wider date range or clear the search, or add a new expense.</p>
+                <button type="button" @onclick="OpenAddModal" class="app-btn-primary mt-5">+ Add expense</button>
             </div>
         }
         else
@@ -141,17 +144,17 @@
                 .OrderByDescending(x => x.Total)
                 .ToList();
 
-            <div class="mb-6 rounded-2xl border border-latte-200 bg-latte-100/65 p-4">
+            <div class="app-card-inset mb-6 p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Filtered Breakdown</span>
+                    <span class="text-xs font-bold text-mocha-600">Filtered breakdown</span>
                     <span class="chip chip-none text-[11px]">
-                        Largest: <strong class="text-espresso-950">@peakExpense.Title</strong> · @CurrencyHelper.Format(peakExpense.Amount, _currencyCode)
+                        Largest: <strong class="text-ink-900">@peakExpense.Title</strong> · @CurrencyHelper.Format(peakExpense.Amount, _currencyCode)
                     </span>
                 </div>
 
                 @if (totalFiltered > 0)
                 {
-                    <div class="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-latte-200" aria-hidden="true">
+                    <div class="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-mocha-900/10" aria-hidden="true">
                         @foreach (var slice in filteredByCat)
                         {
                             <div title="@($"{slice.CategoryName}: {CurrencyHelper.Format(slice.Total, _currencyCode)} ({slice.Pct:0.#}%)")"
@@ -160,15 +163,15 @@
                         }
                     </div>
 
-                    <div class="mt-2.5 flex flex-wrap gap-1.5">
+                    <div class="mt-3 flex flex-wrap gap-1.5">
                         @foreach (var slice in filteredByCat)
                         {
                             <button type="button"
                                     @onclick="() => QuickFilterCategoryAsync(slice.CategoryId)"
-                                    class="inline-flex items-center gap-1.5 rounded-full border border-latte-300 bg-cream-25 px-2.5 py-0.5 text-[11px] font-bold text-espresso-950 transition hover:border-espresso-900">
+                                    class="chip-pill !px-2.5 !py-1 !text-[11px]">
                                 <span class="h-2 w-2 rounded-full" style="background-color: @slice.CategoryColorHex" aria-hidden="true"></span>
                                 <span>@slice.CategoryName</span>
-                                <span class="text-cocoa-500">@slice.Pct.ToString("0.#")%</span>
+                                <span class="text-ink-500">@slice.Pct.ToString("0.#")%</span>
                             </button>
                         }
                     </div>
@@ -178,85 +181,86 @@
             var groupByDay = _filter.SortOrder is ExpenseSortOrder.DateDesc or ExpenseSortOrder.DateAsc;
             var statusByCat = _categories.ToDictionary(c => c.Id, c => c.ActiveBudgetStatus);
 
-            foreach (var day in _expenses.GroupBy(e => groupByDay ? e.Date : DateOnly.MinValue))
-            {
-                <div class="ledger-group">
-                    @if (groupByDay)
-                    {
-                        <h3 class="ledger-day">
-                            <span>@day.Key.ToString("dddd, MMM d, yyyy")</span>
-                            <span class="tabular-nums text-cocoa-600">@CurrencyHelper.Format(day.Sum(e => e.Amount), _currencyCode)</span>
-                        </h3>
-                    }
-
-                    <ul>
-                        @foreach (var exp in day)
+            <div class="space-y-6">
+                @foreach (var day in _expenses.GroupBy(e => groupByDay ? e.Date : DateOnly.MinValue))
+                {
+                    <div>
+                        @if (groupByDay)
                         {
-                            statusByCat.TryGetValue(exp.CategoryId, out var catBudget);
-
-                            <li class="ledger-row group -mx-2 rounded-xl px-2 transition-colors hover:bg-latte-100/60">
-                                <span class="sticker h-10 w-10 text-white" style="background-color: @exp.CategoryColorHex">
-                                    <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-5 w-5" />
-                                </span>
-
-                                <div class="min-w-0">
-                                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span class="truncate font-bold">@exp.Title</span>
-                                        @if (catBudget is { IsOverBudget: true })
-                                        {
-                                            <span class="chip chip-over">Category over budget</span>
-                                        }
-                                        else if (catBudget is { IsNearLimit: true })
-                                        {
-                                            <span class="chip chip-near">Category near limit</span>
-                                        }
-                                    </p>
-                                    <p class="truncate text-sm text-cocoa-500">@exp.CategoryName</p>
-                                    @if (!string.IsNullOrWhiteSpace(exp.Notes))
-                                    {
-                                        <p class="truncate text-sm text-cocoa-500">@exp.Notes</p>
-                                    }
-                                </div>
-
-                                <div class="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
-                                    <div class="text-right">
-                                        <SplitAmount Amount="exp.Amount"
-                                                     CurrencyCode="@_currencyCode"
-                                                     ShowNegativeSign="true"
-                                                     CssClass="font-bold" />
-                                        @if (!groupByDay)
-                                        {
-                                            <p class="text-sm text-cocoa-500">@exp.Date.ToString("MMM d, yyyy")</p>
-                                        }
-                                    </div>
-
-                                    <div class="inline-flex flex-wrap items-center gap-1.5">
-                                        <button type="button"
-                                                @onclick="() => OpenRepeatModal(exp)"
-                                                aria-label="Log @exp.Title again today"
-                                                title="Log again today"
-                                                class="mocha-btn-secondary mocha-btn-sm">
-                                            Repeat
-                                        </button>
-                                        <button type="button"
-                                                @onclick="() => OpenEditModal(exp)"
-                                                aria-label="Edit @exp.Title"
-                                                class="mocha-btn-secondary mocha-btn-sm">
-                                            Edit
-                                        </button>
-                                        <button type="button"
-                                                @onclick="() => _deleteTarget = exp"
-                                                aria-label="Delete @exp.Title"
-                                                class="mocha-btn-secondary mocha-btn-sm text-cherry-700">
-                                            Delete
-                                        </button>
-                                    </div>
-                                </div>
-                            </li>
+                            <div class="mb-2 flex items-center justify-between border-b border-mocha-900/10 pb-2 text-xs font-bold text-ink-600">
+                                <span>@day.Key.ToString("dddd, MMM d, yyyy")</span>
+                                <span class="tabular-nums text-ink-900">@CurrencyHelper.Format(day.Sum(e => e.Amount), _currencyCode)</span>
+                            </div>
                         }
-                    </ul>
-                </div>
-            }
+
+                        <ul class="divide-y divide-mocha-900/10">
+                            @foreach (var exp in day)
+                            {
+                                statusByCat.TryGetValue(exp.CategoryId, out var catBudget);
+
+                                <li class="expense-row flex flex-col justify-between gap-3 rounded-xl px-3 py-3.5 sm:flex-row sm:items-center">
+                                    <div class="flex min-w-0 flex-1 items-center gap-3.5">
+                                        <span class="app-icon-badge h-10 w-10" style="background-color: @exp.CategoryColorHex">
+                                            <CategoryIcon Icon="@exp.CategoryIcon" CssClass="h-5 w-5" />
+                                        </span>
+
+                                        <div class="min-w-0 flex-1">
+                                            <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span class="truncate font-bold text-ink-900">@exp.Title</span>
+                                                @if (catBudget is { IsOverBudget: true })
+                                                {
+                                                    <span class="chip chip-over">Over budget</span>
+                                                }
+                                                else if (catBudget is { IsNearLimit: true })
+                                                {
+                                                    <span class="chip chip-near">Near limit</span>
+                                                }
+                                            </p>
+                                            <p class="truncate text-xs text-ink-500">@exp.CategoryName@(!string.IsNullOrWhiteSpace(exp.Notes) ? $" · {exp.Notes}" : "")</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end sm:gap-4">
+                                        <div class="text-right">
+                                            <SplitAmount Amount="exp.Amount"
+                                                         CurrencyCode="@_currencyCode"
+                                                         ShowNegativeSign="true"
+                                                         CssClass="font-bold text-ink-900"
+                                                         DecimalCssClass="text-ink-500" />
+                                            @if (!groupByDay)
+                                            {
+                                                <p class="text-xs text-ink-500">@exp.Date.ToString("MMM d, yyyy")</p>
+                                            }
+                                        </div>
+
+                                        <div class="inline-flex flex-wrap items-center gap-1.5">
+                                            <button type="button"
+                                                    @onclick="() => OpenRepeatModal(exp)"
+                                                    aria-label="Log @exp.Title again today"
+                                                    title="Log again today"
+                                                    class="app-btn-secondary app-btn-sm">
+                                                Repeat
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="() => OpenEditModal(exp)"
+                                                    aria-label="Edit @exp.Title"
+                                                    class="app-btn-secondary app-btn-sm">
+                                                Edit
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="() => _deleteTarget = exp"
+                                                    aria-label="Delete @exp.Title"
+                                                    class="app-btn-danger app-btn-sm">
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
         }
     </section>
 </div>
@@ -272,20 +276,20 @@
 
 @if (_deleteTarget is not null)
 {
-    <div class="mocha-modal-backdrop" @onclick="() => _deleteTarget = null">
-        <div class="mocha-modal-panel max-w-md p-6"
+    <div class="app-modal-backdrop" @onclick="() => _deleteTarget = null">
+        <div class="app-modal-panel max-w-md p-6"
              role="alertdialog" aria-modal="true" aria-labelledby="delete-expense-title"
              @onclick:stopPropagation="true"
              @onkeydown="HandleDeleteKeyDown">
             <h2 id="delete-expense-title" class="panel-title">Delete this expense?</h2>
-            <p class="mt-3 text-cocoa-600">
-                <strong class="text-espresso-950">@_deleteTarget.Title</strong>
+            <p class="mt-3 text-sm text-ink-600">
+                <strong class="text-ink-900">@_deleteTarget.Title</strong>
                 (@CurrencyHelper.Format(_deleteTarget.Amount, _currencyCode) on @_deleteTarget.Date.ToString("MMM d, yyyy"))
-                will be removed. This can't be undone.
+                will be removed permanently.
             </p>
             <div class="mt-6 flex items-center justify-end gap-3">
-                <button type="button" @onclick="() => _deleteTarget = null" class="mocha-btn-secondary">Cancel</button>
-                <button type="button" @onclick="ConfirmDeleteAsync" disabled="@_isDeleting" class="mocha-btn-danger">
+                <button type="button" @onclick="() => _deleteTarget = null" class="app-btn-secondary">Cancel</button>
+                <button type="button" @onclick="ConfirmDeleteAsync" disabled="@_isDeleting" class="app-btn-danger">
                     @(_isDeleting ? "Deleting..." : "Delete expense")
                 </button>
             </div>
@@ -302,6 +306,9 @@
 
     [Parameter, SupplyParameterFromQuery(Name = "search")]
     public string? QuerySearch { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "new")]
+    public string? QueryNew { get; set; }
 
     private int _userId;
     private string _currencyCode = "USD";
@@ -363,6 +370,13 @@
         }
 
         await LoadExpensesAsync();
+
+        var openNew = string.Equals(QueryNew, "1", StringComparison.Ordinal)
+            || (parsedQuery.TryGetValue("new", out var newVal) && string.Equals(newVal.ToString(), "1", StringComparison.Ordinal));
+        if (openNew)
+        {
+            OpenAddModal();
+        }
     }
 
     private async Task LoadExpensesAsync()

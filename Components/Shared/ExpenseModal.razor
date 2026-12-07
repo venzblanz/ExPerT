@@ -2,22 +2,22 @@
 
 @if (IsOpen)
 {
-    <div class="mocha-modal-backdrop" @onclick="HandleBackdropClick">
-        <div class="mocha-modal-panel p-6"
+    <div class="app-modal-backdrop" @onclick="HandleBackdropClick">
+        <div class="app-modal-panel p-6"
              role="dialog" aria-modal="true" aria-labelledby="expense-modal-title"
              @onclick:stopPropagation="true"
              @onkeydown="HandleKeyDown">
-            <div class="flex items-start justify-between gap-4 border-b border-latte-200 pb-4">
+            <div class="flex items-start justify-between gap-4 border-b border-mocha-900/10 pb-4">
                 <div>
-                    <h2 id="expense-modal-title" class="panel-title">
+                    <h2 id="expense-modal-title" class="panel-title text-xl">
                         @(Model.Id.HasValue ? "Edit expense" : "Add expense")
                     </h2>
-                    <p class="mt-1 text-sm text-cocoa-500">
+                    <p class="mt-0.5 text-xs text-ink-500">
                         Budgets update as soon as you save.
                     </p>
                 </div>
                 <button type="button" @onclick="Close"
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cocoa-600 transition-colors hover:bg-latte-100 hover:text-espresso-950"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-mocha-100 hover:text-ink-900"
                         aria-label="Close">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18" />
@@ -31,7 +31,7 @@
                 <div class="notice notice-caution mt-5 flex-col items-start">
                     <p class="font-bold">You don't have any categories yet.</p>
                     <p class="font-medium">Create a category first, then you can log expenses against it.</p>
-                    <a href="categories" class="mocha-btn-primary mocha-btn-sm mt-1">Create a category</a>
+                    <a href="categories" class="app-btn-primary app-btn-sm mt-2">Create a category</a>
                 </div>
             }
             else
@@ -41,14 +41,12 @@
 
                     @if (!string.IsNullOrEmpty(_errorMessage))
                     {
-                        <div class="notice notice-warn" role="alert">
-                            @_errorMessage
-                        </div>
+                        <div class="notice notice-warn" role="alert">@_errorMessage</div>
                     }
 
                     <div>
                         <label for="expense-title" class="field-label">Description</label>
-                        <InputText id="expense-title" @bind-Value="Model.Title" class="mocha-input" placeholder="Groceries, electric bill" />
+                        <InputText id="expense-title" @bind-Value="Model.Title" class="app-input" placeholder="Groceries, transit pass, electric bill" />
                         <ValidationMessage For="() => Model.Title" />
                     </div>
 
@@ -60,7 +58,7 @@
                             <InputNumber id="expense-amount" @bind-Value="Model.Amount"
                                          @bind-Value:after="RefreshPreviewAsync"
                                          step="0.01"
-                                         class="mocha-input tabular-nums"
+                                         class="app-input tabular-nums"
                                          placeholder="0.00" />
                             <ValidationMessage For="() => Model.Amount" />
                             <div class="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick add amount">
@@ -68,7 +66,7 @@
                                 {
                                     <button type="button"
                                             @onclick="() => AddQuickAmountAsync(chipAmt)"
-                                            class="rounded-full border border-latte-300 bg-latte-100/80 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-espresso-950 transition hover:border-espresso-900 hover:bg-espresso-950 hover:text-cream-25">
+                                            class="chip-pill !px-2.5 !py-0.5 !text-[11px] tabular-nums">
                                         +@CurrencyHelper.GetSymbol(CurrencyCode)@chipAmt.ToString("0")
                                     </button>
                                 }
@@ -76,7 +74,7 @@
                                 {
                                     <button type="button"
                                             @onclick="ClearAmountAsync"
-                                            class="rounded-full border border-transparent px-2 py-0.5 text-[11px] font-bold text-cocoa-500 transition hover:text-cherry-700">
+                                            class="px-2 py-0.5 text-[11px] font-semibold text-ink-500 transition hover:text-bad-600">
                                         Clear
                                     </button>
                                 }
@@ -87,7 +85,7 @@
                             <label for="expense-date" class="field-label">Date</label>
                             <InputDate id="expense-date" @bind-Value="Model.Date"
                                        @bind-Value:after="RefreshPreviewAsync"
-                                       class="mocha-input" />
+                                       class="app-input" />
                             <ValidationMessage For="() => Model.Date" />
                         </div>
                     </div>
@@ -96,7 +94,7 @@
                         <label for="expense-category" class="field-label">Category</label>
                         <InputSelect id="expense-category" @bind-Value="Model.CategoryId"
                                      @bind-Value:after="RefreshPreviewAsync"
-                                     class="mocha-input">
+                                     class="app-input">
                             @foreach (var cat in Categories)
                             {
                                 <option value="@cat.Id">
@@ -116,7 +114,7 @@
                             _ => "notice-ok"
                         };
 
-                        <div class="notice @noticeClass flex-col items-stretch gap-1 font-medium" role="status">
+                        <div class="notice @noticeClass flex-col items-stretch gap-1 text-xs font-medium" role="status">
                             <div class="flex items-center justify-between gap-2 font-bold">
                                 <span>@BudgetCalculator.FormatPeriodWindow(_previewStatus)</span>
                                 <span class="tabular-nums">
@@ -142,18 +140,18 @@
 
                     <div>
                         <label for="expense-notes" class="field-label">Notes (optional)</label>
-                        <InputTextArea id="expense-notes" @bind-Value="Model.Notes" rows="2" class="mocha-input" placeholder="Store, receipt details" />
+                        <InputTextArea id="expense-notes" @bind-Value="Model.Notes" rows="2" class="app-input !h-auto" placeholder="Store, receipt details" />
                         <ValidationMessage For="() => Model.Notes" />
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-latte-200 pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-mocha-900/10 pt-4">
                         <div>
                             @if (Model.Id.HasValue && OnDeleted.HasDelegate)
                             {
                                 if (_confirmingDelete)
                                 {
                                     <div class="flex items-center gap-2">
-                                        <button type="button" @onclick="ConfirmDeleteAsync" disabled="@_isSubmitting" class="mocha-btn-danger mocha-btn-sm">
+                                        <button type="button" @onclick="ConfirmDeleteAsync" disabled="@_isSubmitting" class="app-btn-danger app-btn-sm">
                                             @(_isSubmitting ? "Deleting..." : "Confirm delete")
                                         </button>
                                         <button type="button" @onclick="() => _confirmingDelete = false" disabled="@_isSubmitting" class="text-link text-xs">
@@ -163,15 +161,15 @@
                                 }
                                 else
                                 {
-                                    <button type="button" @onclick="() => _confirmingDelete = true" disabled="@_isSubmitting" class="mocha-btn-secondary mocha-btn-sm text-cherry-700">
+                                    <button type="button" @onclick="() => _confirmingDelete = true" disabled="@_isSubmitting" class="app-btn-danger app-btn-sm">
                                         Delete
                                     </button>
                                 }
                             }
                         </div>
-                        <div class="flex items-center gap-3">
-                            <button type="button" @onclick="Close" class="mocha-btn-secondary">Cancel</button>
-                            <button type="submit" disabled="@_isSubmitting" class="mocha-btn-primary">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" @onclick="Close" class="app-btn-secondary">Cancel</button>
+                            <button type="submit" disabled="@_isSubmitting" class="app-btn-primary">
                                 @(_isSubmitting ? "Saving..." : (Model.Id.HasValue ? "Save changes" : "Add expense"))
                             </button>
                         </div>

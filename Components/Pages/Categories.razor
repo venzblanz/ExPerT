@@ -5,17 +5,20 @@
 @inject CategoryService CategoryService
 @inject AuthService AuthService
 
-<PageTitle>Categories and budgets | ExPerT</PageTitle>
+<PageTitle>Categories and budgets | expert</PageTitle>
 
 <div class="space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 class="page-title">Categories and budgets</h1>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" data-reveal>
+        <div>
+            <p class="section-label">Budget limits</p>
+            <h1 class="page-title mt-1">Categories &amp; budgets</h1>
+        </div>
         <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-            <button type="button" @onclick="() => _isWizardOpen = true" class="mocha-btn-secondary">
-                Setup Wizard
+            <button type="button" @onclick="() => _isWizardOpen = true" class="app-btn-secondary">
+                Setup wizard
             </button>
-            <button type="button" @onclick="OpenCreateModal" class="mocha-btn-primary">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <button type="button" @onclick="OpenCreateModal" class="app-btn-primary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
                     <line x1="12" y1="5" x2="12" y2="19" />
                     <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
@@ -26,9 +29,9 @@
 
     @if (!string.IsNullOrEmpty(_toastMessage))
     {
-        <div class="notice notice-ok" role="status">
+        <div class="notice notice-ok justify-between" role="status">
             <span>@_toastMessage</span>
-            <button type="button" @onclick="() => _toastMessage = null" class="text-link text-sm">Dismiss</button>
+            <button type="button" @onclick="() => _toastMessage = null" class="text-link shrink-0 text-xs">Dismiss</button>
         </div>
     }
 
@@ -38,38 +41,41 @@
         var overCount = _categories.Count(c => c.ActiveBudgetStatus.IsOverBudget);
     }
 
-    <dl class="panel grid grid-cols-2 overflow-hidden lg:grid-cols-4">
-        <div class="border-b border-r border-latte-200 p-5 lg:border-b-0">
-            <dt class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Categories</dt>
-            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums text-espresso-950 sm:text-4xl">@_categories.Count</dd>
+    <dl class="app-card grid grid-cols-2 overflow-hidden lg:grid-cols-4" data-reveal style="--reveal-delay: 50ms">
+        <div class="border-b border-r border-mocha-900/10 p-5 lg:border-b-0">
+            <dt class="section-label">Categories</dt>
+            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink-900 sm:text-4xl">@_categories.Count</dd>
         </div>
-        <div class="border-b border-latte-200 p-5 lg:border-b-0 lg:border-r">
-            <dt class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Monthly budgets</dt>
-            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums text-espresso-950 sm:text-4xl">@monthlyCount</dd>
+        <div class="border-b border-mocha-900/10 p-5 lg:border-b-0 lg:border-r">
+            <dt class="section-label">Monthly budgets</dt>
+            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink-900 sm:text-4xl">@monthlyCount</dd>
         </div>
-        <div class="border-r border-latte-200 p-5">
-            <dt class="text-[11px] font-bold uppercase tracking-wider text-cocoa-500">Weekly budgets</dt>
-            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums text-espresso-950 sm:text-4xl">@weeklyCount</dd>
+        <div class="border-r border-mocha-900/10 p-5">
+            <dt class="section-label">Weekly budgets</dt>
+            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums text-ink-900 sm:text-4xl">@weeklyCount</dd>
         </div>
-        <div class="p-5 @(overCount > 0 ? "bg-cherry-100/55" : "")">
-            <dt class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cocoa-500">
-                <span class="h-2 w-2 rounded-full @(overCount > 0 ? "bg-cherry-600" : "bg-sage-600")" aria-hidden="true"></span>
+        <div class="p-5 @(overCount > 0 ? "bg-red-500/10" : "")">
+            <dt class="section-label flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full @(overCount > 0 ? "bg-[#B43C32]" : "bg-[#2F6F4E]")" aria-hidden="true"></span>
                 Over budget
             </dt>
-            <dd class="mt-1.5 font-display text-3xl font-bold tabular-nums sm:text-4xl @(overCount > 0 ? "text-cherry-700" : "text-sage-700")">@overCount</dd>
+            <dd class="mt-1.5 font-display text-3xl font-extrabold tabular-nums sm:text-4xl @(overCount > 0 ? "text-bad-600" : "text-ok-600")">@overCount</dd>
         </div>
     </dl>
 
     @if (_isLoading)
     {
-        <div class="panel p-8 text-center text-cocoa-600" role="status">Loading categories...</div>
+        <div class="app-card p-8 text-center text-ink-500" role="status">Loading categories...</div>
     }
     else if (_categories.Count == 0)
     {
-        <div class="panel p-10 text-center">
+        <div class="app-card p-10 text-center">
             <h2 class="panel-title">No categories yet</h2>
-            <p class="mx-auto mt-2 max-w-md text-cocoa-600">Create categories like Groceries, Dining Out or Rent to start tracking expenses and budgets.</p>
-            <button type="button" @onclick="OpenCreateModal" class="mocha-btn-primary mt-5">Create your first category</button>
+            <p class="mx-auto mt-2 max-w-md text-sm text-ink-500">Create categories like Groceries, Dining Out, or Rent to start tracking expenses and budgets.</p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2.5">
+                <button type="button" @onclick="() => _isWizardOpen = true" class="app-btn-primary">Run setup wizard</button>
+                <button type="button" @onclick="OpenCreateModal" class="app-btn-secondary">Create custom category</button>
+            </div>
         </div>
     }
     else
@@ -80,56 +86,59 @@
                 var status = cat.ActiveBudgetStatus;
                 var barColor = status.Level switch
                 {
-                    BudgetStatusLevel.OverBudget => "bg-cherry-600",
-                    BudgetStatusLevel.NearLimit => "bg-amber-600",
-                    _ => "bg-sage-600"
+                    BudgetStatusLevel.OverBudget => "bg-[#B43C32]",
+                    BudgetStatusLevel.NearLimit => "bg-[#B5691D]",
+                    _ => "bg-[#2F6F4E]"
                 };
 
-                <li class="mocha-card mocha-card-interactive group flex flex-col justify-between gap-5 p-5 @(status.IsOverBudget ? "panel-over" : "")">
+                <li class="app-card app-card-hover flex flex-col justify-between gap-5 p-5 @(status.IsOverBudget ? "!border-[#B43C32]/45" : "")" data-reveal>
                     <div>
-                        <div class="flex items-center gap-3">
-                            <span class="mocha-sticker-icon h-11 w-11 text-white" style="background-color: @cat.ColorHex">
+                        <div class="flex items-center gap-3.5">
+                            <span class="app-icon-badge h-11 w-11" style="background-color: @cat.ColorHex">
                                 <CategoryIcon Icon="@cat.Icon" CssClass="h-5 w-5" />
                             </span>
                             <div class="min-w-0">
-                                <h2 class="truncate font-display text-xl font-bold leading-tight">@cat.Name</h2>
-                                <p class="text-sm text-cocoa-500">
-                                    @cat.TotalExpenseCount @(cat.TotalExpenseCount == 1 ? "expense" : "expenses"), @CurrencyHelper.Format(cat.TotalAllTimeSpent, _currencyCode) in total
+                                <h2 class="truncate font-display text-xl font-bold leading-tight text-ink-900">@cat.Name</h2>
+                                <p class="mt-0.5 text-xs text-ink-500">
+                                    @cat.TotalExpenseCount @(cat.TotalExpenseCount == 1 ? "expense" : "expenses") · @CurrencyHelper.Format(cat.TotalAllTimeSpent, _currencyCode) total
                                 </p>
                             </div>
                         </div>
 
-                        <div class="mt-5 border-t border-latte-200 pt-4">
+                        <div class="mt-5 border-t border-mocha-900/10 pt-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-sm text-cocoa-600">@BudgetCalculator.FormatPeriodWindow(status)</span>
+                                <span class="text-xs font-medium text-ink-500">@BudgetCalculator.FormatPeriodWindow(status)</span>
                                 <BudgetBadge Status="status" CurrencyCode="@_currencyCode" />
                             </div>
 
                             <div class="mt-3 flex items-baseline justify-between gap-2">
-                                <SplitAmount Amount="status.Spent" CurrencyCode="@_currencyCode" CssClass="font-display text-3xl" />
+                                <SplitAmount Amount="status.Spent" CurrencyCode="@_currencyCode" CssClass="font-display text-3xl font-extrabold text-ink-900" DecimalCssClass="text-ink-500 font-semibold" />
                                 @if (status.HasBudget)
                                 {
-                                    <span class="text-sm tabular-nums text-cocoa-600">of @CurrencyHelper.Format(status.Limit!.Value, _currencyCode)</span>
+                                    <span class="text-xs font-semibold tabular-nums text-ink-500">of @CurrencyHelper.Format(status.Limit!.Value, _currencyCode)</span>
                                 }
                                 else
                                 {
-                                    <span class="text-sm text-cocoa-600">this month</span>
+                                    <span class="text-xs text-ink-500">this month</span>
                                 }
                             </div>
 
                             @if (status.HasBudget)
                             {
                                 var pct = Math.Min(100, status.PercentageUsed);
-                                <div class="meter mt-3">
-                                    <span class="@barColor" style="width: @pct.ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+                                <div class="progress-track mt-3">
+                                    <div class="progress-fill @barColor" style="width: @pct.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
                                 </div>
                             }
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-end gap-2 border-t border-latte-200 pt-4">
-                        <button type="button" @onclick="() => OpenEditModal(cat)" aria-label="Edit @cat.Name" class="mocha-btn-secondary mocha-btn-sm">Edit</button>
-                        <button type="button" @onclick="() => OpenDeleteModal(cat)" aria-label="Delete @cat.Name" class="mocha-btn-secondary mocha-btn-sm text-cherry-700">Delete</button>
+                    <div class="flex items-center justify-between gap-2 border-t border-mocha-900/10 pt-4">
+                        <a href="expenses?categoryId=@cat.Id" class="text-link text-xs">View expenses →</a>
+                        <div class="flex items-center gap-2">
+                            <button type="button" @onclick="() => OpenEditModal(cat)" aria-label="Edit @cat.Name" class="app-btn-secondary app-btn-sm">Edit</button>
+                            <button type="button" @onclick="() => OpenDeleteModal(cat)" aria-label="Delete @cat.Name" class="app-btn-danger app-btn-sm">Delete</button>
+                        </div>
                     </div>
                 </li>
             }
@@ -139,20 +148,20 @@
 
 @if (_isFormOpen)
 {
-    <div class="mocha-modal-backdrop" @onclick="CloseFormModal">
-        <div class="mocha-modal-panel p-6"
+    <div class="app-modal-backdrop" @onclick="CloseFormModal">
+        <div class="app-modal-panel p-6"
              role="dialog" aria-modal="true" aria-labelledby="category-modal-title"
              @onclick:stopPropagation="true"
              @onkeydown="HandleFormKeyDown">
-            <div class="flex items-start justify-between gap-4 border-b border-latte-200 pb-4">
+            <div class="flex items-start justify-between gap-4 border-b border-mocha-900/10 pb-4">
                 <div>
-                    <h2 id="category-modal-title" class="panel-title">
+                    <h2 id="category-modal-title" class="panel-title text-xl">
                         @(_editingCategoryId.HasValue ? "Edit category" : "New category")
                     </h2>
-                    <p class="mt-1 text-sm text-cocoa-500">Choose a name, a color and icon, and an optional budget.</p>
+                    <p class="mt-1 text-xs text-ink-500">Choose a name, color, icon, and optional budget cap.</p>
                 </div>
                 <button type="button" @onclick="CloseFormModal"
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cocoa-600 transition-colors hover:bg-latte-100 hover:text-espresso-950"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-mocha-100 hover:text-ink-900"
                         aria-label="Close">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18" />
@@ -171,7 +180,7 @@
 
                 <div>
                     <label for="category-name" class="field-label">Name</label>
-                    <InputText id="category-name" @bind-Value="_formModel.Name" class="mocha-input" placeholder="Groceries, rent, utilities" />
+                    <InputText id="category-name" @bind-Value="_formModel.Name" class="app-input" placeholder="Groceries, rent, utilities" />
                     <ValidationMessage For="() => _formModel.Name" />
                 </div>
 
@@ -186,7 +195,7 @@
                                     aria-label="@swatch.Name"
                                     aria-pressed="@(selected ? "true" : "false")"
                                     @onclick="() => _formModel.ColorHex = swatch.Hex"
-                                    class="flex h-9 w-9 items-center justify-center rounded-full transition @(selected ? "scale-105 ring-2 ring-espresso-900 ring-offset-2 ring-offset-receipt" : "hover:scale-105")"
+                                    class="flex h-9 w-9 items-center justify-center rounded-full transition @(selected ? "scale-105 ring-2 ring-mocha-700 ring-offset-2 ring-offset-[#FFFCF8]" : "hover:scale-105")"
                                     style="background-color: @swatch.Hex">
                                 @if (selected)
                                 {
@@ -209,9 +218,9 @@
                                     title="@icon.Label"
                                     aria-pressed="@(selected ? "true" : "false")"
                                     @onclick="() => _formModel.Icon = icon.Key"
-                                    class="flex flex-col items-center justify-center rounded-xl border-[1.5px] px-1 py-2 transition @(selected ? "border-espresso-950 bg-espresso-950 text-white" : "border-latte-300 bg-receipt text-cocoa-600 hover:bg-latte-100")">
+                                    class="flex flex-col items-center justify-center rounded-xl border px-1 py-2 transition @(selected ? "border-mocha-800 bg-mocha-800 text-[#FFFBF6]" : "border-mocha-900/15 bg-white text-ink-600 hover:border-mocha-500 hover:text-ink-900")">
                                 <CategoryIcon Icon="@icon.Key" CssClass="h-5 w-5" />
-                                <span class="mt-1 max-w-full truncate text-xs font-semibold">@icon.Label</span>
+                                <span class="mt-1 max-w-full truncate text-[11px] font-semibold">@icon.Label</span>
                             </button>
                         }
                     </div>
@@ -227,7 +236,7 @@
                             <button type="button"
                                     aria-pressed="@(active ? "true" : "false")"
                                     @onclick="() => SetBudgetPeriod(period)"
-                                    class="min-h-11 rounded-xl border-[1.5px] py-2 text-sm font-bold transition @(active ? "border-espresso-950 bg-espresso-950 text-white" : "border-latte-300 bg-receipt text-cocoa-600 hover:bg-latte-100")">
+                                    class="min-h-11 rounded-xl border py-2 text-sm font-semibold transition @(active ? "border-mocha-800 bg-mocha-800 text-[#FFFBF6]" : "border-mocha-900/15 bg-white text-ink-700 hover:border-mocha-500")">
                                 @label
                             </button>
                         }
@@ -240,14 +249,14 @@
                         <label for="category-limit" class="field-label">
                             @_formModel.BudgetPeriod limit (@CurrencyHelper.GetSymbol(_currencyCode))
                         </label>
-                        <InputNumber id="category-limit" @bind-Value="_formModel.BudgetLimit" step="0.01" class="mocha-input tabular-nums" placeholder="150.00" />
+                        <InputNumber id="category-limit" @bind-Value="_formModel.BudgetLimit" step="0.01" class="app-input tabular-nums" placeholder="150.00" />
                         <ValidationMessage For="() => _formModel.BudgetLimit" />
                     </div>
                 }
 
-                <div class="flex items-center justify-end gap-3 border-t border-latte-200 pt-4">
-                    <button type="button" @onclick="CloseFormModal" class="mocha-btn-secondary">Cancel</button>
-                    <button type="submit" disabled="@_isSaving" class="mocha-btn-primary">
+                <div class="flex items-center justify-end gap-3 border-t border-mocha-900/10 pt-4">
+                    <button type="button" @onclick="CloseFormModal" class="app-btn-secondary">Cancel</button>
+                    <button type="submit" disabled="@_isSaving" class="app-btn-primary">
                         @(_isSaving ? "Saving..." : (_editingCategoryId.HasValue ? "Save changes" : "Create category"))
                     </button>
                 </div>
@@ -259,8 +268,8 @@
 @if (_deleteTarget is not null)
 {
     var otherCategories = _categories.Where(c => c.Id != _deleteTarget.Id).ToList();
-    <div class="mocha-modal-backdrop" @onclick="() => _deleteTarget = null">
-        <div class="mocha-modal-panel max-w-md p-6"
+    <div class="app-modal-backdrop" @onclick="() => _deleteTarget = null">
+        <div class="app-modal-panel max-w-md p-6"
              role="alertdialog" aria-modal="true" aria-labelledby="delete-category-title"
              @onclick:stopPropagation="true"
              @onkeydown="HandleDeleteKeyDown">
@@ -268,14 +277,14 @@
 
             @if (_deleteTarget.TotalExpenseCount == 0)
             {
-                <p class="mt-3 text-cocoa-600">This category has no expenses, so it can be removed safely.</p>
+                <p class="mt-3 text-sm text-ink-600">This category has no expenses, so it can be removed safely.</p>
             }
             else
             {
-                <p class="mt-3 text-cocoa-600">
-                    This category has <strong class="text-espresso-950">@_deleteTarget.TotalExpenseCount</strong>
+                <p class="mt-3 text-sm text-ink-600">
+                    This category has <strong class="text-ink-900">@_deleteTarget.TotalExpenseCount</strong>
                     @(_deleteTarget.TotalExpenseCount == 1 ? "expense" : "expenses") totaling
-                    <strong class="tabular-nums text-espresso-950">@CurrencyHelper.Format(_deleteTarget.TotalAllTimeSpent, _currencyCode)</strong>.
+                    <strong class="tabular-nums text-ink-900">@CurrencyHelper.Format(_deleteTarget.TotalAllTimeSpent, _currencyCode)</strong>.
                     What should happen to them?
                 </p>
 
@@ -283,13 +292,13 @@
                     <legend class="sr-only">What to do with the expenses</legend>
                     @if (otherCategories.Count > 0)
                     {
-                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-latte-300 bg-receipt p-3.5 has-[:checked]:border-espresso-900">
-                            <input type="radio" name="deleteMode" checked="@_reassignOnDelete" @onchange="() => _reassignOnDelete = true" class="mt-1 accent-mocha-700" />
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-mocha-900/15 bg-white p-3.5 has-[:checked]:border-mocha-700">
+                            <input type="radio" name="deleteMode" checked="@_reassignOnDelete" @onchange="() => _reassignOnDelete = true" class="mt-1 accent-[#5C3420]" />
                             <div class="flex-1">
-                                <span class="font-bold text-espresso-950">Move them to another category</span>
+                                <span class="text-sm font-semibold text-ink-900">Move them to another category</span>
                                 @if (_reassignOnDelete)
                                 {
-                                    <select @bind="_reassignTargetId" aria-label="Category to move expenses to" class="mocha-input mt-2">
+                                    <select @bind="_reassignTargetId" aria-label="Category to move expenses to" class="app-input mt-2">
                                         @foreach (var other in otherCategories)
                                         {
                                             <option value="@other.Id">@other.Name</option>
@@ -300,11 +309,11 @@
                         </label>
                     }
 
-                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-cherry-600/30 bg-cherry-100/60 p-3.5 has-[:checked]:border-cherry-700">
-                        <input type="radio" name="deleteMode" checked="@(!_reassignOnDelete)" @onchange="() => _reassignOnDelete = false" class="mt-1 accent-cherry-600" />
+                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-[#B43C32]/30 bg-[#B43C32]/5 p-3.5 has-[:checked]:border-[#B43C32]">
+                        <input type="radio" name="deleteMode" checked="@(!_reassignOnDelete)" @onchange="() => _reassignOnDelete = false" class="mt-1 accent-[#B43C32]" />
                         <div>
-                            <span class="font-bold text-cherry-700">Delete them along with the category</span>
-                            <p class="mt-0.5 text-sm text-cherry-700">This permanently deletes @_deleteTarget.TotalExpenseCount @(_deleteTarget.TotalExpenseCount == 1 ? "expense" : "expenses").</p>
+                            <span class="text-sm font-semibold text-bad-600">Delete them along with the category</span>
+                            <p class="mt-0.5 text-xs text-bad-600/80">Permanently deletes @_deleteTarget.TotalExpenseCount @(_deleteTarget.TotalExpenseCount == 1 ? "expense" : "expenses").</p>
                         </div>
                     </label>
                 </fieldset>
@@ -316,8 +325,8 @@
             }
 
             <div class="mt-6 flex items-center justify-end gap-3">
-                <button type="button" @onclick="() => _deleteTarget = null" class="mocha-btn-secondary">Cancel</button>
-                <button type="button" @onclick="ConfirmDeleteCategoryAsync" disabled="@_isDeleting" class="mocha-btn-danger">
+                <button type="button" @onclick="() => _deleteTarget = null" class="app-btn-secondary">Cancel</button>
+                <button type="button" @onclick="ConfirmDeleteCategoryAsync" disabled="@_isDeleting" class="app-btn-danger">
                     @(_isDeleting ? "Deleting..." : "Delete category")
                 </button>
             </div>
@@ -445,14 +454,6 @@
         }
     }
 
-    private void HandleDeleteKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape" && !_isDeleting)
-        {
-            _deleteTarget = null;
-        }
-    }
-
     private void SetBudgetPeriod(BudgetPeriod period)
     {
         _formModel.BudgetPeriod = period;
@@ -462,29 +463,24 @@
         }
         else if (_formModel.BudgetLimit is null or <= 0)
         {
-            _formModel.BudgetLimit = period == BudgetPeriod.Weekly ? 50m : 200m;
+            _formModel.BudgetLimit = 100m;
         }
     }
 
     private async Task SaveCategoryAsync()
     {
-        if (_formModel.BudgetPeriod != BudgetPeriod.None && (_formModel.BudgetLimit is null || _formModel.BudgetLimit <= 0))
-        {
-            _formError = "Please enter a budget limit greater than zero.";
-            return;
-        }
-
         _isSaving = true;
         _formError = null;
+
         try
         {
-            var result = _editingCategoryId.HasValue
+            var res = _editingCategoryId.HasValue
                 ? await CategoryService.UpdateCategoryAsync(_userId, _editingCategoryId.Value, _formModel)
                 : await CategoryService.CreateCategoryAsync(_userId, _formModel);
 
-            if (!result.Success)
+            if (!res.Success)
             {
-                _formError = result.ErrorMessage ?? "Could not save category.";
+                _formError = res.ErrorMessage ?? "Could not save category.";
                 return;
             }
 
@@ -498,13 +494,21 @@
         }
     }
 
-    private void OpenDeleteModal(CategoryListItem item)
+    private void OpenDeleteModal(CategoryListItem cat)
     {
-        _deleteTarget = item;
+        _deleteTarget = cat;
         _deleteError = null;
-        var firstOther = _categories.FirstOrDefault(c => c.Id != item.Id);
-        _reassignOnDelete = firstOther is not null;
-        _reassignTargetId = firstOther?.Id ?? 0;
+        var others = _categories.Where(c => c.Id != cat.Id).ToList();
+        _reassignOnDelete = cat.TotalExpenseCount > 0 && others.Count > 0;
+        _reassignTargetId = others.Count > 0 ? others[0].Id : 0;
+    }
+
+    private void HandleDeleteKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_isDeleting)
+        {
+            _deleteTarget = null;
+        }
     }
 
     private async Task ConfirmDeleteCategoryAsync()
@@ -518,20 +522,18 @@
         _deleteError = null;
         try
         {
-            int? targetId = (_deleteTarget.TotalExpenseCount > 0 && _reassignOnDelete && _reassignTargetId > 0)
-                ? _reassignTargetId
-                : null;
-
-            var result = await CategoryService.DeleteCategoryAsync(_userId, _deleteTarget.Id, targetId);
-            if (!result.Success)
+            int? targetId = _reassignOnDelete && _reassignTargetId > 0 ? _reassignTargetId : null;
+            var res = await CategoryService.DeleteCategoryAsync(_userId, _deleteTarget.Id, targetId);
+            if (!res.Success)
             {
-                _deleteError = result.ErrorMessage ?? "Could not delete category.";
+                _deleteError = res.ErrorMessage ?? "Could not delete category.";
                 return;
             }
 
+            var deletedName = _deleteTarget.Name;
             _deleteTarget = null;
             await LoadCategoriesAsync();
-            _toastMessage = "Category deleted.";
+            _toastMessage = $"Category \"{deletedName}\" deleted.";
         }
         finally
         {
