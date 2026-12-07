@@ -49,10 +49,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 
-// Trust reverse-proxy headers (Render / cloud hosts terminate TLS upstream)
+// Trust reverse-proxy headers (Render / Cloudflare may add multiple proxy hops)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = null;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });

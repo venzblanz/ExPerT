@@ -7,14 +7,13 @@ COPY Styles ./Styles
 COPY Components ./Components
 RUN npm run build:css
 
-# Stage 2: publish .NET 10 app
+# Stage 2: publish .NET 10 app (restore after copying source so Blazor static web assets resolve)
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-build
 WORKDIR /src
-COPY ExPerT.csproj ./
-RUN dotnet restore
 COPY . .
 COPY --from=css-build /src/wwwroot/css/app.css ./wwwroot/css/app.css
-RUN dotnet publish ExPerT.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish ExPerT.csproj -c Release -o /app/publish \
+    && test -f /app/publish/wwwroot/_framework/blazor.web.js
 
 # Stage 3: production runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
